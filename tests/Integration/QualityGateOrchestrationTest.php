@@ -117,6 +117,7 @@ final class QualityGateOrchestrationTest extends TestCase
             ['/bin/bash', $package . '/scripts/run-tests', '--no-progress'],
             $package,
             [
+                'BASH_ENV' => '',
                 'PATH' => $bin . ':/usr/bin:/bin',
                 'FORMIE_RATING_FIELD_RUNNER_PHP_LOG' => $phpLog,
                 'FORMIE_RATING_FIELD_RUNNER_COMPOSER_LOG' => $composerLog,
@@ -147,6 +148,7 @@ final class QualityGateOrchestrationTest extends TestCase
             ['/bin/bash', $package . '/scripts/run-tests', '--no-progress'],
             $package,
             [
+                'BASH_ENV' => '',
                 'PATH' => $bin . ':/usr/bin:/bin',
                 'FORMIE_RATING_FIELD_RUNNER_PHP_LOG' => $phpLog,
                 'FORMIE_RATING_FIELD_RUNNER_COMPOSER_LOG' => $composerLog,
@@ -223,6 +225,7 @@ SH);
             ['/bin/bash', 'scripts/act-quality-gates'],
             $root,
             [
+                'BASH_ENV' => '',
                 'PATH' => $bin . ':/usr/bin:/bin',
                 'FORMIE_RATING_FIELD_ACT_ARGUMENT_LOG' => $argumentLog,
                 'FORMIE_RATING_FIELD_ACT_RESOURCE_ROOT' => $resources,
@@ -247,6 +250,7 @@ SH);
         $audit = $this->runProcess(
             ['bash', 'scripts/composer-audit'],
             [
+                'BASH_ENV' => '',
                 'PATH' => $bin . ':/usr/bin:/bin',
                 'TMPDIR' => $root,
                 'FORMIE_RATING_FIELD_COMPOSER_AUDIT_FORCE_TEMP' => '1',
@@ -259,6 +263,7 @@ SH);
         $lowest = $this->runProcess(
             ['bash', 'scripts/check-lowest-dependencies'],
             [
+                'BASH_ENV' => '',
                 'PATH' => $bin . ':/usr/bin:/bin',
                 'TMPDIR' => $root,
                 'FORMIE_RATING_FIELD_LOWEST_FAIL_STAGE' => 'after-update',
@@ -296,11 +301,11 @@ SH);
         [$result, $commands] = $this->runDependencyScript('check-lowest-dependencies', $version);
 
         self::assertSame(0, $result->getExitCode(), $result->getErrorOutput());
-        self::assertSame($version === '5.39.0', str_contains($commands, 'repositories.local-base'));
+        self::assertSame($version === '5.40.0', str_contains($commands, 'repositories.local-base'));
         self::assertStringContainsString('--prefer-lowest', $commands);
         self::assertStringContainsString(' ci', $commands);
         self::assertStringContainsString(
-            'Lowest-compatible dependency verification passed with lindemannrock/craft-plugin-base 5.39.0.',
+            'Lowest-compatible dependency verification passed with lindemannrock/craft-plugin-base 5.40.0.',
             $result->getOutput(),
         );
     }
@@ -308,9 +313,9 @@ SH);
     public static function workspaceBaseProvider(): array
     {
         return [
-            'exact floor' => ['5.39.0'],
-            'older minor' => ['5.38.2'],
-            'newer minor' => ['5.40.0'],
+            'exact floor' => ['5.40.0'],
+            'older minor' => ['5.39.0'],
+            'newer minor' => ['5.41.0'],
             'standalone' => [null],
         ];
     }
@@ -320,12 +325,12 @@ SH);
     {
         [$result, $commands] = $this->runDependencyScript(
             'check-lowest-dependencies',
-            '5.39.0',
+            '5.40.0',
             $resolvedVersion,
         );
 
         self::assertSame(1, $result->getExitCode(), $result->getErrorOutput());
-        self::assertStringContainsString("selected Base $resolvedVersion; expected 5.39.0", $result->getErrorOutput());
+        self::assertStringContainsString("selected Base $resolvedVersion; expected 5.40.0", $result->getErrorOutput());
         self::assertStringNotContainsString(' ci', $commands);
         self::assertStringNotContainsString('verification passed', $result->getOutput());
     }
@@ -333,8 +338,8 @@ SH);
     public static function nonMinimumBaseProvider(): array
     {
         return [
-            'below floor' => ['5.38.2'],
-            'compatible newer patch' => ['5.39.1'],
+            'below floor' => ['5.39.0'],
+            'compatible newer patch' => ['5.40.1'],
             'unsupported major' => ['6.0.0'],
         ];
     }
@@ -342,7 +347,7 @@ SH);
     #[DataProvider('dependencyScriptProvider')]
     public function testDependencyResolutionFailurePropagatesWithoutClaimingCoverage(string $script): void
     {
-        [$result, $commands] = $this->runDependencyScript($script, '5.39.0', updateStatus: 42);
+        [$result, $commands] = $this->runDependencyScript($script, '5.40.0', updateStatus: 42);
 
         self::assertSame(42, $result->getExitCode(), $result->getErrorOutput());
         self::assertStringNotContainsString('audit --abandoned', $commands);
@@ -362,7 +367,7 @@ SH);
     private function runDependencyScript(
         string $script,
         ?string $workspaceVersion,
-        string $resolvedVersion = '5.39.0',
+        string $resolvedVersion = '5.40.0',
         int $updateStatus = 0,
     ): array {
         $root = $this->createTrackedTempDirectory('formie-rating-field-dependency-runner');
@@ -396,6 +401,7 @@ SH);
         $log = $root . '/commands.log';
         file_put_contents($log, '');
         $process = new Process(['bash', $package . '/scripts/' . $script], $root, [
+            'BASH_ENV' => '',
             'PATH' => $root . '/bin:/usr/bin:/bin',
             'TMPDIR' => $root . '/tmp',
             'FORMIE_RATING_FIELD_COMPOSER_AUDIT_FORCE_TEMP' => '1',

@@ -106,6 +106,7 @@ final class PreCommitHookTest extends TestCase
             ['/bin/bash', $fixture['packageRoot'] . '/.githooks/pre-commit'],
             $fixture['packageRoot'],
             [
+                'BASH_ENV' => '',
                 'PATH' => $fixture['bin'] . ':/usr/bin:/bin',
                 'FORMIE_RATING_FIELD_HOOK_TEST_LOG' => $fixture['log'],
             ],
