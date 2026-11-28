@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.24.0](https://github.com/LindemannRock/craft-formie-rating-field/compare/v3.23.1...v3.24.0) (2026-11-28)
+
+
+### Fixed
+
+* **deps:** align Craft and Base requirements ([90865bd](https://github.com/LindemannRock/craft-formie-rating-field/commit/90865bda6f74cbe7082fafac801b5894e5326827))
+
 ## [3.23.1](https://github.com/LindemannRock/craft-formie-rating-field/compare/v3.23.0...v3.23.1) - 2026-10-14
 
 
