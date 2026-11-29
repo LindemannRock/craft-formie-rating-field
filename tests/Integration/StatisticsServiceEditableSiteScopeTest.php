@@ -299,20 +299,20 @@ final class StatisticsServiceEditableSiteScopeTest extends TestCase
             'layoutIds' => $this->ownedLayoutIds,
             'pageIds' => $this->idsForLayouts('{{%formie_fieldlayout_pages}}'),
             'rowIds' => $this->idsForLayouts('{{%formie_fieldlayout_rows}}'),
-            'fieldIds' => $this->idsForLayouts('{{%formie_fields}}'),
+            'fieldIds' => $this->idsForLayouts('{{%formie_form_fields}}', 'fieldId'),
             'cacheFiles' => $this->ownedCacheFiles,
         ];
     }
 
     /** @return list<int> */
-    private function idsForLayouts(string $table): array
+    private function idsForLayouts(string $table, string $column = 'id'): array
     {
         if ($this->ownedLayoutIds === []) {
             return [];
         }
 
         return array_map('intval', (new Query())
-            ->select('id')
+            ->select($column)
             ->from($table)
             ->where(['layoutId' => $this->ownedLayoutIds])
             ->orderBy('id')
@@ -344,6 +344,7 @@ final class StatisticsServiceEditableSiteScopeTest extends TestCase
             }
         }
 
+        $ownDefinitions = $this->idsForLayouts('{{%formie_form_fields}}', 'fieldId');
         foreach (array_reverse($this->ownedElementIds) as $elementId) {
             Craft::$app->getDb()->createCommand()
                 ->delete('{{%elements}}', ['id' => $elementId])
@@ -354,6 +355,12 @@ final class StatisticsServiceEditableSiteScopeTest extends TestCase
                 ->delete('{{%formie_fieldlayouts}}', ['id' => $layoutId])
                 ->execute();
         }
+
+        Craft::$app->getDb()->createCommand()->delete('{{%formie_fields}}', [
+            'and',
+            ['id' => $ownDefinitions],
+            ['not in', 'id', (new Query())->select('fieldId')->from('{{%formie_form_fields}}')],
+        ])->execute();
 
         $this->ownedElementIds = [];
         $this->ownedSubmissionIds = [];
@@ -422,7 +429,7 @@ final class StatisticsServiceEditableSiteScopeTest extends TestCase
             'layout' => (new Query())->from('{{%formie_fieldlayouts}}')->where(['id' => $sentinel['layoutId']])->one(),
             'pages' => (new Query())->from('{{%formie_fieldlayout_pages}}')->where(['layoutId' => $sentinel['layoutId']])->orderBy('id')->all(),
             'rows' => (new Query())->from('{{%formie_fieldlayout_rows}}')->where(['layoutId' => $sentinel['layoutId']])->orderBy('id')->all(),
-            'fields' => (new Query())->from('{{%formie_fields}}')->where(['layoutId' => $sentinel['layoutId']])->orderBy('id')->all(),
+            'fields' => (new Query())->from('{{%formie_fields}}')->where(['id' => (new Query())->select('fieldId')->from('{{%formie_form_fields}}')->where(['layoutId' => $sentinel['layoutId']])])->orderBy('id')->all(),
             'cache' => is_file($sentinel['cacheFile']) ? hash_file('sha256', $sentinel['cacheFile']) : false,
         ];
 
@@ -474,13 +481,7 @@ final class StatisticsServiceEditableSiteScopeTest extends TestCase
         if (is_file($this->matchingSentinel['cacheFile'])) {
             unlink($this->matchingSentinel['cacheFile']);
         }
-        Craft::$app->getDb()->createCommand()
-            ->delete('{{%elements}}', ['id' => $this->matchingSentinel['elementId']])
-            ->execute();
-        Craft::$app->getDb()->createCommand()
-            ->delete('{{%formie_fieldlayouts}}', ['id' => $this->matchingSentinel['layoutId']])
-            ->execute();
-
+        $this->cleanupFormieFormFixture($this->matchingSentinel['elementId']);
         $this->matchingSentinel = null;
     }
 

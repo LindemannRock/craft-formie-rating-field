@@ -746,7 +746,7 @@ class StatisticsController extends Controller
                 ];
 
                 foreach ($form->getFields() as $field) {
-                    $value = $submission->getValueForExport($field->handle);
+                    $value = $submission->getFieldValueAsString($field->handle);
                     $row[] = $value ?? '';
                 }
 
@@ -778,7 +778,7 @@ class StatisticsController extends Controller
                 foreach ($form->getFields() as $field) {
                     $submissionData['fields'][$field->handle] = [
                         'label' => $field->label,
-                        'value' => $submission->getValueAsJson($field->handle),
+                        'value' => $submission->getFieldValueAsData($field->handle),
                     ];
                 }
 

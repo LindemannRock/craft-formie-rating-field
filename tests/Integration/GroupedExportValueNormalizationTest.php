@@ -77,8 +77,8 @@ final class GroupedExportValueNormalizationTest extends TestCase
         $submission->setFieldValue('appointment', new DateTime('2026-07-22 15:30:00'));
         $submission->setFieldValue('relatedEntries', [999999999]);
 
-        $dateExport = $submission->getValueForExport('appointment');
-        $relationExport = $submission->getValueForExport('relatedEntries');
+        $dateExport = $submission->getFieldValueAsString('appointment');
+        $relationExport = $submission->getFieldValueAsString('relatedEntries');
         $rows = [[$dateExport, $relationExport]];
         $headers = ['Appointment', 'Related Entries'];
 
@@ -90,12 +90,12 @@ final class GroupedExportValueNormalizationTest extends TestCase
         self::assertNotSame('', ExportHelper::excelContent($rows, $headers));
 
         $json = ExportHelper::jsonContent([
-            'appointment' => $submission->getValueAsJson('appointment'),
-            'relatedEntries' => $submission->getValueAsJson('relatedEntries'),
+            'appointment' => $submission->getFieldValueAsData('appointment'),
+            'relatedEntries' => $submission->getFieldValueAsData('relatedEntries'),
         ]);
         $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
-        self::assertIsString($decoded['appointment']);
+        self::assertSame('2026', $decoded['appointment']['year']);
         self::assertIsArray($decoded['relatedEntries']);
     }
 }

@@ -18,7 +18,7 @@ use lindemannrock\base\testing\IntegrationTestCase;
 use lindemannrock\formieratingfield\FormieRatingField;
 use lindemannrock\formieratingfield\services\StatisticsService;
 use RuntimeException;
-use verbb\formie\base\NestedField;
+use verbb\formie\base\ParentField;
 use verbb\formie\elements\Form;
 use verbb\formie\elements\Submission;
 
@@ -62,6 +62,7 @@ abstract class TestCase extends IntegrationTestCase
      *     pageIds: list<int>,
      *     rowIds: list<int>,
      *     fieldIds: list<int>,
+     *     placementIds: list<int>,
      *     cacheFiles: list<string>
      * }>
      */
@@ -146,6 +147,7 @@ abstract class TestCase extends IntegrationTestCase
      *     pageIds: list<int>,
      *     rowIds: list<int>,
      *     fieldIds: list<int>,
+     *     placementIds: list<int>,
      *     cacheFiles: list<string>
      * }
      */
@@ -200,6 +202,7 @@ abstract class TestCase extends IntegrationTestCase
         if ($this->countRowsByIds('{{%formie_fieldlayouts}}', $fixture['layoutIds']) !== 0
             || $this->countRowsByIds('{{%formie_fieldlayout_pages}}', $fixture['pageIds']) !== 0
             || $this->countRowsByIds('{{%formie_fieldlayout_rows}}', $fixture['rowIds']) !== 0
+            || $this->countRowsByIds('{{%formie_form_fields}}', $fixture['placementIds']) !== 0
             || $this->countRowsByIds('{{%formie_fields}}', $fixture['fieldIds']) !== 0
             || array_filter($fixture['cacheFiles'], 'is_file') !== []
         ) {
@@ -239,7 +242,8 @@ abstract class TestCase extends IntegrationTestCase
             'layoutIds' => $layoutIds,
             'pageIds' => $this->ids('{{%formie_fieldlayout_pages}}', ['layoutId' => $layoutIds]),
             'rowIds' => $this->ids('{{%formie_fieldlayout_rows}}', ['layoutId' => $layoutIds]),
-            'fieldIds' => $this->ids('{{%formie_fields}}', ['layoutId' => $layoutIds]),
+            'fieldIds' => $this->ids('{{%formie_form_fields}}', ['layoutId' => $layoutIds], 'fieldId'),
+            'placementIds' => $this->ids('{{%formie_form_fields}}', ['layoutId' => $layoutIds]),
             'cacheFiles' => [],
         ];
     }
@@ -247,7 +251,7 @@ abstract class TestCase extends IntegrationTestCase
     /** @param list<int> $layoutIds */
     private function collectNestedLayoutIds(mixed $field, array &$layoutIds): void
     {
-        if (!$field instanceof NestedField || $field->nestedLayoutId === null) {
+        if (!$field instanceof ParentField || $field->nestedLayoutId === null) {
             return;
         }
 
@@ -288,10 +292,10 @@ abstract class TestCase extends IntegrationTestCase
     }
 
     /** @return list<int> */
-    private function ids(string $table, array $where): array
+    private function ids(string $table, array $where, string $column = 'id'): array
     {
         return array_map('intval', (new Query())
-            ->select('id')
+            ->select($column)
             ->from($table)
             ->where($where)
             ->orderBy('id')

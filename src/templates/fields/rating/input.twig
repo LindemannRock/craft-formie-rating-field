@@ -1,6 +1,3 @@
-{# Asset bundle is registered in Rating::getFrontEndJsModules() (PHP) — Formie's
-   canonical hook for field front-end resources. Don't double-register here. #}
-
 {# Register Google Review integration if enabled #}
 {% if field.enableGoogleReview %}
     {% set googleReviewJs = field.getGoogleReviewJs() %}
@@ -40,6 +37,7 @@
 {% set value = value ?? field.defaultValue ?? null %}
 {% set options = field.getRatingOptions() %}
 
+<lr-formie-rating>
 <select name="{{ field.getHtmlName() }}" id="{{ field.getHtmlId(form) }}" class="fui-select" data-rating="{{ field.ratingType }}" data-rating-size="{{ field.ratingSize }}" data-emoji-mode="{{ emojiMode }}" {% if field.showSelectedLabel %} data-rating-show-selected="true" {% endif %} {% if field.showEndpointLabels %} data-rating-show-endpoints="true" {% if field.startLabel %} data-rating-start-label="{{ field.startLabel|t('formie') }}" {% endif %} {% if field.endLabel %} data-rating-end-label="{{ field.endLabel|t('formie') }}" {% endif %} {% endif %} {% if field.singleEmojiSelection %} data-single-selection="true" {% endif %} {% if field.customLabels %} data-custom-labels="{{ field.customLabels|json_encode }}" {% endif %} {% if field.required %} required aria-required="true" {% endif %} data-field-config="{{ field.getConfigJson() }}" data-formie-rating-field="true" {% if field.enableGoogleReview and field.uid %} data-formie-rating-google-review="{{ field.uid }}" {% endif %}>
 	<option value="">{{ field.placeholder ?? 'Choose a rating'|t('formie') }}</option>
 	{% for option in options %}
@@ -52,3 +50,4 @@
 		</option>
 	{% endfor %}
 </select>
+</lr-formie-rating>

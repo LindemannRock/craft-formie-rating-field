@@ -44,10 +44,7 @@ window.FormieRating = class FormieRating {
             // Initialize the rating field
             this.initializeField();
             
-            // Listen for dynamic field additions (repeater fields)
-            if (this.form && this.$form) {
-                this.form.addEventListener(this.$form, 'onAfterFormieSubmit', this.onAfterSubmit.bind(this));
-            }
+
         }
 
         initializeField() {
@@ -567,55 +564,16 @@ window.FormieRating = class FormieRating {
         }
     };
 
-_log('Class defined on window:', typeof window.FormieRating);
-_log('Waiting for Formie to instantiate...');
-
-// Check if we can see what Formie has registered
-if (window.Formie) {
-    _log('Formie object:', window.Formie);
-
-    // Initialize rating fields
-    const initializeRatingFields = () => {
-        _log('Initializing rating fields...');
-
-        // Get all Formie forms
-        const forms = document.querySelectorAll('[data-fui-form]');
-        _log('Found forms:', forms.length);
-
-        forms.forEach(form => {
-            // Find rating select elements within this form
-            const ratingSelects = form.querySelectorAll('select[data-rating]');
-            _log('Found rating select elements in form:', ratingSelects.length);
-
-            ratingSelects.forEach(select => {
-                // Skip if already initialized
-                if (select.dataset.ratingInitialized) {
-                    return;
+if (!customElements.get('lr-formie-rating')) {
+    customElements.define('lr-formie-rating', class extends HTMLElement {
+        connectedCallback() {
+            requestAnimationFrame(() => {
+                if (this.isConnected) {
+                    new window.FormieRating({ $field: this, $form: this.closest('form') });
                 }
-
-                // Get the Formie form instance
-                const formieForm = window.Formie ? window.Formie.forms.find(f => f.$form === form) : null;
-
-                const settings = {
-                    $form: form,
-                    form: formieForm,
-                    $field: select.parentElement, // Use the select's parent as the field container
-                    settings: {}
-                };
-
-                _log('Manually initializing select:', select);
-                new window.FormieRating(settings);
             });
-        });
-    };
-    
-    // Check if DOM is already loaded
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initializeRatingFields);
-    } else {
-        // DOM is already loaded, initialize immediately
-        setTimeout(initializeRatingFields, 100);
-    }
+        }
+    });
 }
 
 })();

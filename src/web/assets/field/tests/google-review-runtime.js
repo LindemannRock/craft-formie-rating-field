@@ -26,9 +26,9 @@ function createPage() {
                     <option value="5" selected>5</option>
                 </select>
                 <input name="fields[googlePlaceId]" value="Place / value">
-                <button data-submit-action class="fui-btn first-button">Submit</button>
+                <button type="submit" class="fui-btn first-button">Submit</button>
+                <div data-formie-message-success>First unchanged</div>
             </form>
-            <div data-fui-alert-success>First unchanged</div>
         </div>
         <div id="second-wrap">
             <form id="second">
@@ -38,36 +38,31 @@ function createPage() {
                     <option value="4" selected>4</option>
                 </select>
                 <input name="fields[secondPlaceId]" value="Second / place">
-                <button data-submit-action class="fui-btn second-button">Submit</button>
+                <button type="submit" class="fui-btn second-button">Submit</button>
+                <div data-formie-message-success>Second unchanged</div>
             </form>
-            <div data-fui-alert-success>Second unchanged</div>
         </div>
         <div id="unrelated-wrap">
-            <form id="unrelated"><input name="fields[comments]" value="Other"></form>
-            <div data-fui-alert-success>Unrelated unchanged</div>
+            <form id="unrelated"><input name="fields[comments]" value="Other">
+                <div data-formie-message-success>Unrelated unchanged</div>
+            </form>
         </div>
         <div id="same-handle-without-owner-wrap">
             <form id="same-handle-without-owner">
                 <select name="fields[satisfaction]"><option value="5" selected>5</option></select>
+                <div data-formie-message-success>Same-handle unchanged</div>
             </form>
-            <div data-fui-alert-success>Same-handle unchanged</div>
         </div>
-    `, { runScripts: 'outside-only', url: 'https://example.test/form' });
+    `, { pretendToBeVisual: true, runScripts: 'outside-only', url: 'https://example.test/form' });
 
     dom.window.eval(generatedScript);
-    for (const form of dom.window.document.querySelectorAll('form')) {
-        dom.window.document.dispatchEvent(new dom.window.CustomEvent('onFormieInit', {
-            detail: { $form: form },
-        }));
-    }
-
     return dom;
 }
 
 function submit(dom, formId) {
     const form = dom.window.document.getElementById(formId);
-    form.dispatchEvent(new dom.window.CustomEvent('onBeforeFormieSubmit'));
-    form.dispatchEvent(new dom.window.CustomEvent('onAfterFormieSubmit'));
+    form.dispatchEvent(new dom.window.CustomEvent('formie:submit:before', { bubbles: true }));
+    form.dispatchEvent(new dom.window.CustomEvent('formie:submit:result', { bubbles: true, detail: { ok: true } }));
 
     return new Promise(resolve => dom.window.setTimeout(resolve, 325));
 }
@@ -75,25 +70,25 @@ function submit(dom, formId) {
 async function run() {
     const unrelatedFirst = createPage();
     await submit(unrelatedFirst, 'unrelated');
-    equal(unrelatedFirst.window.document.querySelector('#first-wrap [data-fui-alert-success]').textContent, 'First unchanged');
-    equal(unrelatedFirst.window.document.querySelector('#second-wrap [data-fui-alert-success]').textContent, 'Second unchanged');
-    equal(unrelatedFirst.window.document.querySelector('#unrelated-wrap [data-fui-alert-success]').textContent, 'Unrelated unchanged');
+    equal(unrelatedFirst.window.document.querySelector('#first-wrap [data-formie-message-success]').textContent, 'First unchanged');
+    equal(unrelatedFirst.window.document.querySelector('#second-wrap [data-formie-message-success]').textContent, 'Second unchanged');
+    equal(unrelatedFirst.window.document.querySelector('#unrelated-wrap [data-formie-message-success]').textContent, 'Unrelated unchanged');
     scenarioCount++;
 
     await submit(unrelatedFirst, 'second');
-    const secondAlert = unrelatedFirst.window.document.querySelector('#second-wrap [data-fui-alert-success]');
+    const secondAlert = unrelatedFirst.window.document.querySelector('#second-wrap [data-formie-message-success]');
     equal(secondAlert.querySelector('p').textContent, 'SECOND HIGH');
     equal(secondAlert.querySelector('a').textContent, 'SECOND REVIEW');
     match(secondAlert.querySelector('a').href, /^https:\/\/example\.test\/review\/Second%20%2F%20place/);
     equal(secondAlert.querySelector('a').className, 'fui-btn second-button');
     equal(secondAlert.querySelector('a').rel, 'noopener noreferrer');
     equal(secondAlert.querySelector('div').className, 'flex justify-end');
-    equal(unrelatedFirst.window.document.querySelector('#first-wrap [data-fui-alert-success]').textContent, 'First unchanged');
-    equal(unrelatedFirst.window.document.querySelector('#unrelated-wrap [data-fui-alert-success]').textContent, 'Unrelated unchanged');
+    equal(unrelatedFirst.window.document.querySelector('#first-wrap [data-formie-message-success]').textContent, 'First unchanged');
+    equal(unrelatedFirst.window.document.querySelector('#unrelated-wrap [data-formie-message-success]').textContent, 'Unrelated unchanged');
     scenarioCount++;
 
     await submit(unrelatedFirst, 'first');
-    const firstAlert = unrelatedFirst.window.document.querySelector('#first-wrap [data-fui-alert-success]');
+    const firstAlert = unrelatedFirst.window.document.querySelector('#first-wrap [data-formie-message-success]');
     equal(firstAlert.querySelector('p').textContent, 'HIGH <strong>text</strong>');
     equal(firstAlert.querySelector('strong'), null);
     equal(firstAlert.querySelector('a').textContent, 'REVIEW');
@@ -102,45 +97,45 @@ async function run() {
     equal(firstAlert.querySelector('a').target, '_blank');
     match(firstAlert.querySelector('a').href, /^https:\/\/search\.google\.com\/local\/writereview\?placeid=Place%20%2F%20value/);
     equal(firstAlert.querySelector('div').className, 'flex justify-start');
-    equal(unrelatedFirst.window.document.querySelector('#second-wrap [data-fui-alert-success] p').textContent, 'SECOND HIGH');
+    equal(unrelatedFirst.window.document.querySelector('#second-wrap [data-formie-message-success] p').textContent, 'SECOND HIGH');
     scenarioCount++;
 
     const firstBeforeSecond = createPage();
     await submit(firstBeforeSecond, 'first');
-    equal(firstBeforeSecond.window.document.querySelector('#first-wrap [data-fui-alert-success] p').textContent, 'HIGH <strong>text</strong>');
-    equal(firstBeforeSecond.window.document.querySelector('#second-wrap [data-fui-alert-success]').textContent, 'Second unchanged');
+    equal(firstBeforeSecond.window.document.querySelector('#first-wrap [data-formie-message-success] p').textContent, 'HIGH <strong>text</strong>');
+    equal(firstBeforeSecond.window.document.querySelector('#second-wrap [data-formie-message-success]').textContent, 'Second unchanged');
     scenarioCount++;
 
     await submit(firstBeforeSecond, 'second');
-    equal(firstBeforeSecond.window.document.querySelector('#second-wrap [data-fui-alert-success] p').textContent, 'SECOND HIGH');
-    equal(firstBeforeSecond.window.document.querySelector('#first-wrap [data-fui-alert-success] p').textContent, 'HIGH <strong>text</strong>');
+    equal(firstBeforeSecond.window.document.querySelector('#second-wrap [data-formie-message-success] p').textContent, 'SECOND HIGH');
+    equal(firstBeforeSecond.window.document.querySelector('#first-wrap [data-formie-message-success] p').textContent, 'HIGH <strong>text</strong>');
     scenarioCount++;
 
     await submit(firstBeforeSecond, 'same-handle-without-owner');
-    equal(firstBeforeSecond.window.document.querySelector('#same-handle-without-owner-wrap [data-fui-alert-success]').textContent, 'Same-handle unchanged');
-    equal(firstBeforeSecond.window.document.querySelector('#first-wrap [data-fui-alert-success] p').textContent, 'HIGH <strong>text</strong>');
-    equal(firstBeforeSecond.window.document.querySelector('#second-wrap [data-fui-alert-success] p').textContent, 'SECOND HIGH');
+    equal(firstBeforeSecond.window.document.querySelector('#same-handle-without-owner-wrap [data-formie-message-success]').textContent, 'Same-handle unchanged');
+    equal(firstBeforeSecond.window.document.querySelector('#first-wrap [data-formie-message-success] p').textContent, 'HIGH <strong>text</strong>');
+    equal(firstBeforeSecond.window.document.querySelector('#second-wrap [data-formie-message-success] p').textContent, 'SECOND HIGH');
     scenarioCount++;
 
     const tiers = createPage();
     const rating = tiers.window.document.querySelector('#first select');
     rating.value = '3';
     await submit(tiers, 'first');
-    equal(tiers.window.document.querySelector('#first-wrap [data-fui-alert-success] p').textContent, 'MEDIUM');
-    equal(tiers.window.document.querySelector('#second-wrap [data-fui-alert-success]').textContent, 'Second unchanged');
+    equal(tiers.window.document.querySelector('#first-wrap [data-formie-message-success] p').textContent, 'MEDIUM');
+    equal(tiers.window.document.querySelector('#second-wrap [data-formie-message-success]').textContent, 'Second unchanged');
     scenarioCount++;
 
     rating.value = '2';
     await submit(tiers, 'first');
-    equal(tiers.window.document.querySelector('#first-wrap [data-fui-alert-success] p').textContent, 'LOW');
-    equal(tiers.window.document.querySelector('#second-wrap [data-fui-alert-success]').textContent, 'Second unchanged');
+    equal(tiers.window.document.querySelector('#first-wrap [data-formie-message-success] p').textContent, 'LOW');
+    equal(tiers.window.document.querySelector('#second-wrap [data-formie-message-success]').textContent, 'Second unchanged');
     scenarioCount++;
 
     rating.value = '5';
     tiers.window.document.querySelector('#first input[name="fields[googlePlaceId]"]').value = '';
     await submit(tiers, 'first');
-    equal(tiers.window.document.querySelector('#first-wrap [data-fui-alert-success] p').textContent, 'MEDIUM');
-    equal(tiers.window.document.querySelector('#first-wrap [data-fui-alert-success] a'), null);
+    equal(tiers.window.document.querySelector('#first-wrap [data-formie-message-success] p').textContent, 'MEDIUM');
+    equal(tiers.window.document.querySelector('#first-wrap [data-formie-message-success] a'), null);
     scenarioCount++;
 
     process.stdout.write(JSON.stringify({ scenarios: scenarioCount, assertions: assertionCount }));

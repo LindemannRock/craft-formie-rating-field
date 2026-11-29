@@ -12,8 +12,6 @@ namespace lindemannrock\formieratingfield\tests\Integration;
 
 use Craft;
 use craft\db\Connection;
-use craft\helpers\Html;
-use craft\helpers\Json;
 use craft\web\AssetManager;
 use craft\web\View;
 use lindemannrock\formieratingfield\fields\Rating;
@@ -21,7 +19,6 @@ use lindemannrock\formieratingfield\FormieRatingField;
 use lindemannrock\formieratingfield\tests\TestCase;
 use lindemannrock\formieratingfield\web\assets\field\RatingFieldAsset;
 use verbb\formie\elements\Form;
-use verbb\formie\models\FieldLayout;
 
 /**
  * Covers static asset delivery for front-end rating fields.
@@ -50,7 +47,7 @@ final class RatingFieldAssetDeliveryTest extends TestCase
             self::assertFalse($offlineDb->getIsActive());
             self::assertSame($aliasRoot . '/web/assets/field/dist', $bundle->sourcePath);
             self::assertSame(['css/rating.css'], $bundle->css);
-            self::assertSame([], $bundle->js);
+            self::assertSame(['js/rating.js'], $bundle->js);
         } finally {
             FormieRatingField::$plugin = $originalPlugin;
             Craft::$app->set('db', $originalDb);
@@ -58,7 +55,7 @@ final class RatingFieldAssetDeliveryTest extends TestCase
         }
     }
 
-    public function testFormieModuleOwnsFinalScriptDeliveryAcrossRepeatedFields(): void
+    public function testRepeatedRatingFieldsRegisterOneScriptAndStylesheet(): void
     {
         $originalAssetManager = Craft::$app->getAssetManager();
         $originalView = Craft::$app->getView();
@@ -94,66 +91,16 @@ final class RatingFieldAssetDeliveryTest extends TestCase
             $field = new Rating(['handle' => 'firstRating', ...$fieldSettings]);
             $repeatedField = new Rating(['handle' => 'secondRating', ...$fieldSettings]);
 
-            $module = $field->getFrontEndJsModules();
-            $secondModule = $field->getFrontEndJsModules();
+            $form = new Form(['handle' => 'assetDelivery', 'title' => 'Asset Delivery']);
+            $field->getInputTemplateVariables($form, null);
+            $repeatedField->getInputTemplateVariables($form, null);
 
-            self::assertSame($module, $secondModule);
-            self::assertSame($baseUrl . '/js/rating.js', $module['src']);
-            self::assertSame('FormieRating', $module['module']);
-            self::assertSame([
-                'ratingType' => Rating::RATING_TYPE_STAR,
-                'ratingSize' => 'large',
-                'minValue' => 1,
-                'maxValue' => 5,
-                'allowHalfRatings' => true,
-                'showSelectedLabel' => true,
-                'showEndpointLabels' => false,
-                'singleEmojiSelection' => false,
-            ], $module['settings']);
-
-            self::assertSame([RatingFieldAsset::class], array_keys($view->assetBundles));
             self::assertInstanceOf(RatingFieldAsset::class, $view->assetBundles[RatingFieldAsset::class]);
-            self::assertSame($baseUrl, $view->assetBundles[RatingFieldAsset::class]->baseUrl);
-            self::assertSame(['css/rating.css'], $view->assetBundles[RatingFieldAsset::class]->css);
-            self::assertSame([], $view->assetBundles[RatingFieldAsset::class]->js);
-
-            $form = new Form([
-                'handle' => 'assetDelivery',
-                'title' => 'Asset Delivery',
-            ]);
-            $form->setFormId('fui-asset-delivery');
-            $form->setFormLayout(new FieldLayout([
-                'pages' => [[
-                    'label' => 'Page 1',
-                    'settings' => [],
-                    'rows' => [[
-                        'fields' => [$field, $repeatedField],
-                    ]],
-                ]],
-            ]));
-
-            $formConfig = $form->getFrontEndJsVariables();
-            $repeatedRenderConfig = $form->getFrontEndJsVariables();
-            $expectedRegisteredJs = [[
-                'src' => $baseUrl . '/js/rating.js',
-                'module' => 'FormieRating',
-            ]];
-
-            self::assertSame($expectedRegisteredJs, $formConfig['registeredJs']);
-            self::assertSame($expectedRegisteredJs, $repeatedRenderConfig['registeredJs']);
-
             $headHtml = $view->getHeadHtml(false);
             $bodyHtml = $view->getBodyHtml(false);
-            $formHtml = Html::tag('form', '', [
-                'data-fui-form' => Json::encode($formConfig),
-            ]);
-            $finalHtml = $headHtml . $formHtml . $bodyHtml;
-            $decodedHtml = str_replace('\/', '/', html_entity_decode($finalHtml));
 
-            self::assertSame(1, preg_match_all('/<link[^>]+href="[^"]*rating\.css(?:\?[^"]*)?"[^>]*>/', $headHtml), $headHtml);
-            self::assertSame(0, preg_match_all('/<script[^>]+src="[^"]*rating\.js(?:\?[^"]*)?"[^>]*><\/script>/', $headHtml . $bodyHtml), $finalHtml);
-            self::assertSame(1, substr_count($decodedHtml, $baseUrl . '/js/rating.js'), $finalHtml);
-            self::assertSame(0, preg_match_all('/rating\.js\?[^&"<]+/', $decodedHtml), $finalHtml);
+            self::assertSame(1, substr_count($headHtml, $baseUrl . '/css/rating.css'));
+            self::assertSame(1, substr_count($headHtml . $bodyHtml, $baseUrl . '/js/rating.js'));
         } finally {
             $view->clear();
             Craft::$app->set('view', $originalView);

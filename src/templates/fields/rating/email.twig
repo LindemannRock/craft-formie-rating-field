@@ -1,5 +1,5 @@
-{# Only render if includeInEmail is true #}
-{% if field.includeInEmail %}
+{# Only render if includeInEmailFieldSummaries is true #}
+{% if field.includeInEmailFieldSummaries %}
 	{% set options = field.getRatingOptions() %}
 	{% set selectedLabel = '' %}
 	{% for option in options %}

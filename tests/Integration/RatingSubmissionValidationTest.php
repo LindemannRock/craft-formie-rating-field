@@ -170,15 +170,15 @@ final class RatingSubmissionValidationTest extends TestCase
             'minValue' => 1,
             'maxValue' => 3,
             'allowHalfRatings' => false,
-            'matchField' => '{field:confirmationRating}',
+            'handle' => 'stars',
         ]);
         $rules = $field->getElementValidationRules();
         $source = $this->methodSource('getElementValidationRules');
 
         self::assertStringContainsString('$rules = parent::getElementValidationRules();', $source);
-        self::assertSame(['validateMatchField', 'skipOnEmpty' => false], $rules[0]);
-        self::assertSame(['number', 'min' => 1, 'max' => 3], $rules[1]);
-        self::assertSame(['in', 'range' => [1, 2, 3]], $rules[2]);
+        self::assertCount(2, $rules);
+        self::assertSame(['stars', 'number', 'min' => 1, 'max' => 3], $rules[0]);
+        self::assertSame(['stars', 'in', 'range' => [1, 2, 3]], $rules[1]);
         self::assertStringNotContainsString("'message'", $source);
         self::assertStringNotContainsString('"message"', $source);
     }
@@ -279,7 +279,7 @@ final class RatingSubmissionValidationTest extends TestCase
         $originalTemplateMode = $view->getTemplateMode();
         try {
             $view->setTemplateMode(View::TEMPLATE_MODE_CP);
-            $html = (string)$field->getCpInputHtml($submission->getFieldValue('cpRating'), $submission);
+            $html = (string)$field->getSubmissionHtml($submission->getFieldValue('cpRating'), $submission);
         } finally {
             $view->setTemplateMode($originalTemplateMode);
         }

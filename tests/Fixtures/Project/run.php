@@ -41,7 +41,7 @@ try {
     if (($argv[1] ?? null) === '--lifecycle-probe') {
         $result = lifecycleProbe($packageRoot, __FILE__, $vendorRoot);
     } else {
-        $result = (new DisposableCraftProject($packageRoot, $vendorRoot))->run(array_slice($argv, 1));
+        $result = (new DisposableCraftProject($packageRoot, $vendorRoot))->run(array_slice($_SERVER['argv'] ?? [], 1));
     }
     if (isset($result['phpunit'])) {
         fwrite(STDOUT, $result['phpunit']['stdout']);

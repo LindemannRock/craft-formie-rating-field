@@ -13,8 +13,7 @@ use craft\web\AssetBundle;
 /**
  * Rating Field Asset Bundle
  *
- * This asset bundle publishes the rating field assets and registers its CSS.
- * Formie owns loading the JavaScript URL returned by getFrontEndJsModules().
+ * Registers the frontend controls and their styles.
  *
  * @author LindemannRock
  * @since 1.0.0
@@ -33,6 +32,8 @@ class RatingFieldAsset extends AssetBundle
         $this->css = [
             'css/rating.css',
         ];
+
+        $this->js = ['js/rating.js'];
 
         parent::init();
     }

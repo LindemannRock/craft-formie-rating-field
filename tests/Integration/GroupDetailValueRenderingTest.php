@@ -35,7 +35,7 @@ final class GroupDetailValueRenderingTest extends TestCase
 
         $rendered = $this->renderTableValue($field, $value, $submission);
 
-        self::assertSame('+966 50 336 9256', $rendered);
+        self::assertSame('+966503369256', $rendered);
         self::assertStringNotContainsString('503369256, SA, 1', $rendered);
     }
 

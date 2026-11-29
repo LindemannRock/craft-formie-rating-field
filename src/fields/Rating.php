@@ -10,13 +10,14 @@ namespace lindemannrock\formieratingfield\fields;
 
 use Craft;
 use craft\base\ElementInterface;
-use craft\helpers\Html;
 use craft\helpers\Json;
 use GraphQL\Type\Definition\Type;
 use lindemannrock\formieratingfield\FormieRatingField;
 use lindemannrock\formieratingfield\web\assets\field\RatingFieldAsset;
 use verbb\formie\base\Field;
 use verbb\formie\base\FieldInterface;
+use verbb\formie\elements\Form;
+use verbb\formie\fields\definitions\FieldValueType;
 use verbb\formie\helpers\SchemaHelper;
 use yii\db\Schema;
 
@@ -317,6 +318,15 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
+    protected function defineValueType(): FieldValueType
+    {
+        // Formie 4.1 uses storageSafe for scalar types without a dedicated numeric kind.
+        return FieldValueType::storageSafe();
+    }
+
+    /**
+     * @inheritdoc
+     */
     public function normalizeValue(mixed $value, ?ElementInterface $element = null): mixed
     {
         if ($value === null || $value === '') {
@@ -336,8 +346,8 @@ class Rating extends Field implements FieldInterface
     public function getElementValidationRules(): array
     {
         $rules = parent::getElementValidationRules();
-        $rules[] = ['number', 'min' => $this->minValue, 'max' => $this->maxValue];
-        $rules[] = ['in', 'range' => array_column($this->getRatingOptions(), 'value')];
+        $rules[] = [$this->handle, 'number', 'min' => $this->minValue, 'max' => $this->maxValue];
+        $rules[] = [$this->handle, 'in', 'range' => array_column($this->getRatingOptions(), 'value')];
 
         return $rules;
     }
@@ -354,7 +364,7 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    protected function cpInputHtml(mixed $value, ?ElementInterface $element, bool $inline): string
+    protected function defineSubmissionHtml(mixed $value, ?ElementInterface $element, bool $inline): string
     {
         // Preserve unanswered values instead of selecting the first numeric option.
         $options = [['label' => '', 'value' => '']];
@@ -377,7 +387,7 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public function getValueAsString($value, ElementInterface $element = null): string
+    protected function defineValueAsString(mixed $value, ?ElementInterface $element = null): string
     {
         if ($value === null || $value === '') {
             return '';
@@ -411,11 +421,7 @@ class Rating extends Field implements FieldInterface
             case self::RATING_TYPE_EMOJI:
                 // Smart emoji selection based on range size
                 $count = $this->maxValue - $this->minValue + 1;
-                $emojis5 = ['😢', '😕', '😐', '😊', '😍'];
-                $emojis8 = ['😢', '😕', '😐', '😊', '😍', '🤩', '🥰', '😎'];
-                $emojis11 = ['😭', '😢', '😕', '😐', '😊', '😍', '🤩', '🥰', '😎', '🤗', '🥳'];
-                $emojis = $count <= 5 ? $emojis5 : ($count <= 8 ? $emojis8 : $emojis11);
-
+                $emojis = self::emojiPalette($count);
                 $index = round(($value - $this->minValue) / ($this->maxValue - $this->minValue) * (count($emojis) - 1));
                 $emoji = $emojis[$index] ?? '😐';
                 return $emoji . ' (' . $value . '/' . $this->maxValue . ')';
@@ -459,7 +465,7 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public static function getFrontEndInputTemplatePath(): string
+    public static function getInputTemplatePath(): string
     {
         return 'formie-rating-field/fields/rating/input';
     }
@@ -467,36 +473,39 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public function getPreviewInputHtml(): string
+    public function defineFormBuilderPreviewSchema(): array
     {
-        // Translate the user-visible label before injecting into the Vue template literal.
-        $singleSelectionLabel = Html::encode(Craft::t('formie', 'Single selection mode'));
+        $nodes = [];
+        // Formie caches the preview schema by field type. Conditions must read the
+        // edited field so the builder updates when the author changes the range.
+        for ($count = 3; $count <= 11; $count++) {
+            $lastIndex = $count - 1;
+            $range = "((field.minValue == 1 && field.maxValue == $count) || (field.minValue == 0 && field.maxValue == $lastIndex))";
+            $nodes[] = SchemaHelper::previewMessage(str_repeat('★', $count), [
+                'if' => '(field.ratingType == "star") && ' . $range,
+            ]);
+            $nodes[] = SchemaHelper::previewMessage(implode('　', array_slice(self::emojiPalette($count), 0, $count)), [
+                'if' => '(field.ratingType == "emoji") && ' . $range,
+            ]);
+        }
 
-        return '<div class="fui-rating-preview">
-            <div v-if="field.settings.ratingType === \'star\'" style="display: flex; gap: 4px;">
-                <template v-for="i in (parseInt(field.settings.maxValue) || 5) - (field.settings.minValue !== undefined && field.settings.minValue !== \'\' ? parseInt(field.settings.minValue) : 1) + 1">
-                    <span :key="i" style="color: #f59e0b; font-size: 20px;">★</span>
-                </template>
-            </div>
-            <div v-else-if="field.settings.ratingType === \'emoji\'" style="display: flex; flex-direction: column; align-items: start;">
-                <div style="display: flex; gap: 4px;">
-                    <template v-for="(emoji, index) in (((parseInt(field.settings.maxValue) || 5) - (field.settings.minValue !== undefined && field.settings.minValue !== \'\' ? parseInt(field.settings.minValue) : 0) + 1) <= 5 ? [\'😢\', \'😕\', \'😐\', \'😊\', \'😍\'] : (((parseInt(field.settings.maxValue) || 5) - (field.settings.minValue !== undefined && field.settings.minValue !== \'\' ? parseInt(field.settings.minValue) : 0) + 1) <= 8 ? [\'😢\', \'😕\', \'😐\', \'😊\', \'😍\', \'🤩\', \'🥰\', \'😎\'] : [\'😭\', \'😢\', \'😕\', \'😐\', \'😊\', \'😍\', \'🤩\', \'🥰\', \'😎\', \'🤗\', \'🥳\'])).slice(0, (parseInt(field.settings.maxValue) || 5) - (field.settings.minValue !== undefined && field.settings.minValue !== \'\' ? parseInt(field.settings.minValue) : 0) + 1)">
-                        <span :key="index" style="font-size: 20px;">${ emoji }</span>
-                    </template>
-                </div>
-                <div v-if="field.settings.singleEmojiSelection" style="margin-top: 6px; font-size: 11px; color: #6b7280; font-style: italic;">
-                    ' . $singleSelectionLabel . '
-                </div>
-            </div>
-            <div v-else-if="field.settings.ratingType === \'nps\'" style="display: flex; gap: 4px;">
-                <template v-for="n in (parseInt(field.settings.maxValue) || 10) - (field.settings.minValue !== undefined && field.settings.minValue !== \'\' ? parseInt(field.settings.minValue) : 0) + 1">
-                    <span :key="n"
-                          style="display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 2px solid #e5e7eb; background: white; color: #6b7280; border-radius: 4px; font-size: 12px;">
-                        ${ (field.settings.minValue !== undefined && field.settings.minValue !== \'\' ? parseInt(field.settings.minValue) : 0) + n - 1 }
-                    </span>
-                </template>
-            </div>
-        </div>';
+        $nodes[] = SchemaHelper::previewMessage(Craft::t('formie', 'Single selection mode'), [
+            'if' => '(field.ratingType == "emoji") && field.singleEmojiSelection',
+        ]);
+        $nodes[] = SchemaHelper::previewMessage(implode('　', range(0, 10)), [
+            'if' => '(field.ratingType == "nps")',
+        ]);
+
+        return $nodes;
+    }
+
+    private static function emojiPalette(int $count): array
+    {
+        return match (true) {
+            $count <= 5 => ['😢', '😕', '😐', '😊', '😍'],
+            $count <= 8 => ['😢', '😕', '😐', '😊', '😍', '🤩', '🥰', '😎'],
+            default => ['😭', '😢', '😕', '😐', '😊', '😍', '🤩', '🥰', '😎', '🤗', '🥳'],
+        };
     }
 
     /**
@@ -645,7 +654,7 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public static function getEmailTemplatePath(): string
+    public static function getReferenceBlockTemplatePath(): string
     {
         return 'formie-rating-field/fields/rating/email';
     }
@@ -653,13 +662,13 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public function defineGeneralSchema(): array
+    public function defineFormBuilderGeneralSchema(): array
     {
         return [
             SchemaHelper::labelField(),
             SchemaHelper::selectField([
                 'label' => Craft::t('formie-rating-field', 'Rating Type'),
-                'help' => Craft::t('formie-rating-field', 'Choose the type of rating display. For NPS, set range to 0-10.'),
+                'instructions' => Craft::t('formie-rating-field', 'Choose the type of rating display. For NPS, set range to 0-10.'),
                 'name' => 'ratingType',
                 'options' => [
                     ['label' => Craft::t('formie-rating-field', 'Star Rating'), 'value' => self::RATING_TYPE_STAR],
@@ -669,18 +678,18 @@ class Rating extends Field implements FieldInterface
             ]),
             SchemaHelper::selectField([
                 'label' => Craft::t('formie-rating-field', 'Emoji Render Mode'),
-                'help' => Craft::t('formie-rating-field', 'Choose how emoji ratings are rendered. "System Emojis" uses the visitor\'s native platform emoji and stays fully local. The two "Noto" modes load fonts from Google Fonts CDN on every form render, which contacts Google\'s servers — may require user consent under GDPR in EU jurisdictions.'),
+                'instructions' => Craft::t('formie-rating-field', 'Choose how emoji ratings are rendered. "System Emojis" uses the visitor\'s native platform emoji and stays fully local. The two "Noto" modes load fonts from Google Fonts CDN on every form render, which contacts Google\'s servers — may require user consent under GDPR in EU jurisdictions.'),
                 'name' => 'emojiRenderMode',
                 'options' => [
                     ['label' => Craft::t('formie-rating-field', 'System Emojis (Native platform emojis)'), 'value' => 'system'],
                     ['label' => Craft::t('formie-rating-field', 'Noto Color Emoji (Detailed, colorful style)'), 'value' => 'noto-color'],
                     ['label' => Craft::t('formie-rating-field', 'Noto Emoji (Simple, clean style)'), 'value' => 'noto-simple'],
                 ],
-                'if' => '$get(ratingType).value == emoji',
+                'if' => 'ratingType == "emoji"',
             ]),
             SchemaHelper::variableTextField([
                 'label' => Craft::t('formie', 'Placeholder'),
-                'help' => Craft::t('formie', 'The text to show as a placeholder.'),
+                'instructions' => Craft::t('formie', 'The text to show as a placeholder.'),
                 'name' => 'placeholder',
                 'variables' => 'plainTextVariables',
             ]),
@@ -690,23 +699,12 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public function defineSettingsSchema(): array
+    public function defineFormBuilderSettingsSchema(): array
     {
         return [
-            SchemaHelper::lightswitchField([
-                'label' => Craft::t('formie', 'Required Field'),
-                'help' => Craft::t('formie', 'Whether this field should be required when filling out the form.'),
-                'name' => 'required',
-            ]),
-            SchemaHelper::textField([
-                'label' => Craft::t('formie', 'Error Message'),
-                'help' => Craft::t('formie', 'When validating the form, show this message if an error occurs. Leave empty to retain the default message.'),
-                'name' => 'errorMessage',
-                'if' => '$get(required).value',
-            ]),
             SchemaHelper::selectField([
                 'label' => Craft::t('formie-rating-field', 'Size'),
-                'help' => Craft::t('formie-rating-field', 'Choose the size of the rating elements.'),
+                'instructions' => Craft::t('formie-rating-field', 'Choose the size of the rating elements.'),
                 'name' => 'ratingSize',
                 'options' => [
                     ['label' => Craft::t('formie-rating-field', 'Small'), 'value' => 'small'],
@@ -717,17 +715,17 @@ class Rating extends Field implements FieldInterface
             ]),
             SchemaHelper::selectField([
                 'label' => Craft::t('formie-rating-field', 'Minimum Value'),
-                'help' => Craft::t('formie-rating-field', 'Set the minimum rating value. NPS is always 0-10.'),
+                'instructions' => Craft::t('formie-rating-field', 'Set the minimum rating value. NPS is always 0-10.'),
                 'name' => 'minValue',
                 'options' => [
                     ['label' => '0', 'value' => 0],
                     ['label' => '1', 'value' => 1],
                 ],
-                'if' => '$get(ratingType).value != nps',
+                'if' => 'ratingType != "nps"',
             ]),
             SchemaHelper::selectField([
                 'label' => Craft::t('formie-rating-field', 'Maximum Value'),
-                'help' => Craft::t('formie-rating-field', 'Set the maximum rating value. NPS is always 0-10.'),
+                'instructions' => Craft::t('formie-rating-field', 'Set the maximum rating value. NPS is always 0-10.'),
                 'name' => 'maxValue',
                 'options' => [
                     ['label' => '3', 'value' => 3],
@@ -739,49 +737,49 @@ class Rating extends Field implements FieldInterface
                     ['label' => '9', 'value' => 9],
                     ['label' => '10', 'value' => 10],
                 ],
-                'if' => '$get(ratingType).value != nps',
+                'if' => 'ratingType != "nps"',
             ]),
             SchemaHelper::lightswitchField([
                 'label' => Craft::t('formie-rating-field', 'Allow Half Ratings'),
-                'help' => Craft::t('formie-rating-field', 'Allow users to select half-star ratings (star type only).'),
+                'instructions' => Craft::t('formie-rating-field', 'Allow users to select half-star ratings (star type only).'),
                 'name' => 'allowHalfRatings',
-                'if' => '$get(ratingType).value == star',
+                'if' => 'ratingType == "star"',
             ]),
             SchemaHelper::lightswitchField([
                 'label' => Craft::t('formie-rating-field', 'Show Selected Label'),
-                'help' => Craft::t('formie-rating-field', 'Display the selected rating value as a text label.'),
+                'instructions' => Craft::t('formie-rating-field', 'Display the selected rating value as a text label.'),
                 'name' => 'showSelectedLabel',
             ]),
             SchemaHelper::lightswitchField([
                 'label' => Craft::t('formie-rating-field', 'Show Endpoint Labels'),
-                'help' => Craft::t('formie-rating-field', 'Display labels at the start and end of the rating scale.'),
+                'instructions' => Craft::t('formie-rating-field', 'Display labels at the start and end of the rating scale.'),
                 'name' => 'showEndpointLabels',
             ]),
             SchemaHelper::variableTextField([
                 'label' => Craft::t('formie-rating-field', 'Start Label'),
-                'help' => Craft::t('formie-rating-field', 'Label for the lowest rating value.'),
+                'instructions' => Craft::t('formie-rating-field', 'Label for the lowest rating value.'),
                 'name' => 'startLabel',
-                'if' => '$get(showEndpointLabels).value',
+                'if' => 'showEndpointLabels',
             ]),
             SchemaHelper::variableTextField([
                 'label' => Craft::t('formie-rating-field', 'End Label'),
-                'help' => Craft::t('formie-rating-field', 'Label for the highest rating value.'),
+                'instructions' => Craft::t('formie-rating-field', 'Label for the highest rating value.'),
                 'name' => 'endLabel',
-                'if' => '$get(showEndpointLabels).value',
+                'if' => 'showEndpointLabels',
             ]),
             SchemaHelper::lightswitchField([
                 'label' => Craft::t('formie-rating-field', 'Single Emoji Selection'),
-                'help' => Craft::t('formie-rating-field', 'Highlight only the selected emoji instead of cumulative selection.'),
+                'instructions' => Craft::t('formie-rating-field', 'Highlight only the selected emoji instead of cumulative selection.'),
                 'name' => 'singleEmojiSelection',
-                'if' => '$get(ratingType).value == emoji',
+                'if' => 'ratingType == "emoji"',
             ]),
             SchemaHelper::tableField([
                 'label' => Craft::t('formie-rating-field', 'Custom Labels'),
-                'help' => Craft::t('formie-rating-field', 'Define custom labels for each rating value (e.g., Value: 1, Label: Terrible).'),
+                'instructions' => Craft::t('formie-rating-field', 'Define custom labels for each rating value (e.g., Value: 1, Label: Terrible).'),
                 'name' => 'customLabels',
                 'validation' => 'optional',
                 'generateValue' => false,
-                'if' => '$get(ratingType).value == emoji',
+                'if' => 'ratingType == "emoji"',
                 'newRowDefaults' => [
                     'value' => '',
                     'label' => '',
@@ -801,62 +799,62 @@ class Rating extends Field implements FieldInterface
             ]),
             SchemaHelper::lightswitchField([
                 'label' => Craft::t('formie-rating-field', 'Enable Google Review Prompt'),
-                'help' => Craft::t('formie-rating-field', 'Show a Google Review link when users give high ratings. This will override the form\'s success message. Only one rating field per form should have this enabled.'),
+                'instructions' => Craft::t('formie-rating-field', 'Show a Google Review link when users give high ratings. This will override the form\'s success message. Only one rating field per form should have this enabled.'),
                 'name' => 'enableGoogleReview',
             ]),
             SchemaHelper::numberField([
                 'label' => Craft::t('formie-rating-field', 'Rating Threshold'),
-                'help' => Craft::t('formie-rating-field', 'Leave blank to calculate the threshold automatically from the rating scale (90% of the maximum, rounded).'),
+                'instructions' => Craft::t('formie-rating-field', 'Leave blank to calculate the threshold automatically from the rating scale (90% of the maximum, rounded).'),
                 'name' => 'googleReviewThreshold',
-                'if' => '$get(enableGoogleReview).value',
+                'if' => 'enableGoogleReview',
             ]),
             SchemaHelper::textField([
                 'label' => Craft::t('formie-rating-field', 'Google Place ID Field Handle'),
-                'help' => Craft::t('formie-rating-field', 'Handle of the field containing the Google Place ID.'),
+                'instructions' => Craft::t('formie-rating-field', 'Handle of the field containing the Google Place ID.'),
                 'name' => 'googlePlaceIdField',
                 'placeholder' => 'googlePlaceId',
                 'required' => true,
-                'if' => '$get(enableGoogleReview).value',
+                'if' => 'enableGoogleReview',
             ]),
             SchemaHelper::textareaField([
                 'label' => Craft::t('formie-rating-field', 'High Rating Message'),
-                'help' => Craft::t('formie-rating-field', 'Message shown when rating is above threshold.'),
+                'instructions' => Craft::t('formie-rating-field', 'Message shown when rating is above threshold.'),
                 'name' => 'googleReviewMessageHigh',
                 'placeholder' => 'Thank you for the excellent rating! Would you like to share your experience on Google?',
-                'if' => '$get(enableGoogleReview).value',
+                'if' => 'enableGoogleReview',
             ]),
             SchemaHelper::textareaField([
                 'label' => Craft::t('formie-rating-field', 'Medium Rating Message'),
-                'help' => Craft::t('formie-rating-field', 'Message shown for medium ratings.'),
+                'instructions' => Craft::t('formie-rating-field', 'Message shown for medium ratings.'),
                 'name' => 'googleReviewMessageMedium',
                 'placeholder' => 'Thank you for your feedback!',
-                'if' => '$get(enableGoogleReview).value',
+                'if' => 'enableGoogleReview',
             ]),
             SchemaHelper::textareaField([
                 'label' => Craft::t('formie-rating-field', 'Low Rating Message'),
-                'help' => Craft::t('formie-rating-field', 'Message shown for low ratings.'),
+                'instructions' => Craft::t('formie-rating-field', 'Message shown for low ratings.'),
                 'name' => 'googleReviewMessageLow',
                 'placeholder' => 'Thank you for your feedback. We will use it to improve our service.',
-                'if' => '$get(enableGoogleReview).value',
+                'if' => 'enableGoogleReview',
             ]),
             SchemaHelper::textField([
                 'label' => Craft::t('formie-rating-field', 'Google Review URL Template'),
-                'help' => Craft::t('formie-rating-field', 'URL template for Google Reviews. Use {googlePlaceId} as placeholder - it will be replaced with the actual value from that field.'),
+                'instructions' => Craft::t('formie-rating-field', 'URL template for Google Reviews. Use {googlePlaceId} as placeholder - it will be replaced with the actual value from that field.'),
                 'name' => 'googleReviewUrl',
                 'value' => 'https://search.google.com/local/writereview?placeid={googlePlaceId}',
                 'placeholder' => 'https://search.google.com/local/writereview?placeid={googlePlaceId}',
-                'if' => '$get(enableGoogleReview).value',
+                'if' => 'enableGoogleReview',
             ]),
             SchemaHelper::textField([
                 'label' => Craft::t('formie-rating-field', 'Review Button Label'),
-                'help' => Craft::t('formie-rating-field', 'Text displayed on the Google Review button.'),
+                'instructions' => Craft::t('formie-rating-field', 'Text displayed on the Google Review button.'),
                 'name' => 'googleReviewButtonLabel',
                 'placeholder' => 'Review on Google',
-                'if' => '$get(enableGoogleReview).value',
+                'if' => 'enableGoogleReview',
             ]),
             SchemaHelper::selectField([
                 'label' => Craft::t('formie-rating-field', 'Button Alignment'),
-                'help' => Craft::t('formie-rating-field', 'How to align the review button.'),
+                'instructions' => Craft::t('formie-rating-field', 'How to align the review button.'),
                 'name' => 'googleReviewButtonAlign',
                 'options' => [
                     ['label' => Craft::t('formie-rating-field', 'Start'), 'value' => 'start'],
@@ -864,16 +862,24 @@ class Rating extends Field implements FieldInterface
                     ['label' => Craft::t('formie-rating-field', 'End'), 'value' => 'end'],
                 ],
                 'value' => 'start',
-                'if' => '$get(enableGoogleReview).value',
+                'if' => 'enableGoogleReview',
             ]),
-            SchemaHelper::includeInEmailField(),
+            SchemaHelper::includeInEmailFieldSummariesField(),
         ];
     }
 
     /**
      * @inheritdoc
      */
-    public function defineAppearanceSchema(): array
+    public function defineFormBuilderValidationSchema(): array
+    {
+        return [SchemaHelper::requiredField(), SchemaHelper::requiredValidationMessage()];
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function defineFormBuilderAppearanceSchema(): array
     {
         return [
             SchemaHelper::visibility(),
@@ -886,7 +892,7 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public function defineAdvancedSchema(): array
+    public function defineFormBuilderAdvancedSchema(): array
     {
         return [
             SchemaHelper::handleField(),
@@ -899,7 +905,7 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public function defineConditionsSchema(): array
+    public function defineFormBuilderConditionsSchema(): array
     {
         return [
             SchemaHelper::enableConditionsField(),
@@ -945,32 +951,9 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public function getFormBuilderConfig(): array
+    public function getInputTemplateVariables(Form $form, mixed $value): array
     {
-        $config = parent::getFormBuilderConfig();
-
-        // Ensure our custom properties are included in the form builder config
-        $config['ratingType'] = $this->ratingType;
-        $config['ratingSize'] = $this->ratingSize;
-        $config['minValue'] = $this->minValue;
-        $config['maxValue'] = $this->maxValue;
-        $config['singleEmojiSelection'] = $this->singleEmojiSelection;
-        $config['settings']['ratingType'] = $this->ratingType;
-        $config['settings']['ratingSize'] = $this->ratingSize;
-        $config['settings']['minValue'] = $this->minValue;
-        $config['settings']['maxValue'] = $this->maxValue;
-        $config['settings']['singleEmojiSelection'] = $this->singleEmojiSelection;
-
-        return $config;
-    }
-
-    /**
-     * @inheritdoc
-     */
-    public function getFrontEndJsModules(): ?array
-    {
-        // Register the asset bundle to ensure CSS is also loaded
-        $bundle = Craft::$app->getView()->registerAssetBundle(RatingFieldAsset::class);
+        Craft::$app->getView()->registerAssetBundle(RatingFieldAsset::class);
 
         // Register front-end JS translation strings under our category. Consumed by
         // rating.js via Craft.t('formie-rating-field', '...'). Add new strings to
@@ -980,39 +963,7 @@ class Rating extends Field implements FieldInterface
             '{value} stars',
         ]);
 
-        $modules = [
-            'src' => $bundle->baseUrl . '/js/rating.js',
-            'module' => 'FormieRating',
-            'settings' => [
-                'ratingType' => $this->ratingType,
-                'ratingSize' => $this->ratingSize,
-                'minValue' => $this->minValue,
-                'maxValue' => $this->maxValue,
-                'allowHalfRatings' => $this->allowHalfRatings,
-                'showSelectedLabel' => $this->showSelectedLabel,
-                'showEndpointLabels' => $this->showEndpointLabels,
-                'singleEmojiSelection' => $this->singleEmojiSelection,
-            ],
-        ];
-
-        // Add Google Review integration if enabled
-        if ($this->enableGoogleReview) {
-            $this->registerGoogleReviewJs();
-        }
-
-        return $modules;
-    }
-
-    /**
-     * Register Google Review integration JavaScript
-     */
-    private function registerGoogleReviewJs(): void
-    {
-        $js = $this->getGoogleReviewJs();
-
-        if ($js) {
-            Craft::$app->getView()->registerJs($js, \yii\web\View::POS_END);
-        }
+        return parent::getInputTemplateVariables($form, $value);
     }
 
     /**
@@ -1067,33 +1018,29 @@ class Rating extends Field implements FieldInterface
 
         return <<<JS
 (function() {
-    document.addEventListener('onFormieInit', function(event) {
-        const \$form = event.detail.\$form;
-        const ratingSelect = Array.from(
-            \$form.querySelectorAll('select[data-formie-rating-google-review]')
-        ).find((select) => select.dataset.formieRatingGoogleReview === {$jsFieldUid});
-
-        // Formie initializes every form on the page. Only the form that owns
-        // this exact configured Rating field may capture or replace its result.
-        if (!ratingSelect) {
+    const selections = new WeakMap();
+    document.addEventListener('formie:submit:before', function(event) {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement)) {
             return;
         }
-
-        let capturedRating = 0;
-        let capturedPlaceId = '';
-
-        \$form.addEventListener('onBeforeFormieSubmit', function() {
-            const placeIdInput = \$form.querySelector('input[name="fields[' + {$jsPlaceIdField} + ']"]');
-
-            capturedRating = parseFloat(ratingSelect.value);
-            capturedPlaceId = placeIdInput ? placeIdInput.value : '';
-        });
-
-        \$form.addEventListener('onAfterFormieSubmit', function() {
-            setTimeout(function() {
-                const successMessage = \$form.parentNode
-                    ? \$form.parentNode.querySelector('[data-fui-alert-success]')
-                    : null;
+        const select = Array.from(form.querySelectorAll('select[data-formie-rating-google-review]'))
+            .find((input) => input.dataset.formieRatingGoogleReview === {$jsFieldUid});
+        if (select) {
+            const place = form.elements.namedItem('fields[' + {$jsPlaceIdField} + ']');
+            selections.set(form, { rating: parseFloat(select.value), placeId: place ? place.value : '' });
+        }
+    });
+    document.addEventListener('formie:submit:result', function(event) {
+        const \$form = event.target;
+        const selection = selections.get(\$form);
+        if (!selection || !event.detail?.ok) {
+            return;
+        }
+        selections.delete(\$form);
+        const { rating: capturedRating, placeId: capturedPlaceId } = selection;
+        requestAnimationFrame(function() {
+                const successMessage = \$form.querySelector('[data-formie-message-success]');
 
                 if (!successMessage) {
                     return;
@@ -1128,7 +1075,7 @@ class Rating extends Field implements FieldInterface
                     }
 
                     if (safeUrl) {
-                        const submitBtn = \$form.querySelector('[data-submit-action]');
+                        const submitBtn = \$form.querySelector('button[type=submit]');
                         const btnClasses = submitBtn ? submitBtn.className : 'fui-btn';
 
                         const wrap = document.createElement('div');
@@ -1152,7 +1099,6 @@ class Rating extends Field implements FieldInterface
                     p.textContent = {$jsMessageLow};
                     successMessage.appendChild(p);
                 }
-            }, 300);
         });
     });
 })();

@@ -61,54 +61,19 @@ final class RatingFieldDisplayTest extends TestCase
         ];
     }
 
-    public function testPreviewUsesBranchSpecificMinimumFallbacks(): void
+    public function testBuilderOffersPreviewsForEveryConfigurableScale(): void
     {
-        $preview = (new Rating())->getPreviewInputHtml();
-
-        $starBranch = $this->between(
-            $preview,
-            '<div v-if="field.settings.ratingType === \'star\'"',
-            '<div v-else-if="field.settings.ratingType === \'emoji\'"',
-        );
-        $emojiBranch = $this->between(
-            $preview,
-            '<div v-else-if="field.settings.ratingType === \'emoji\'"',
-            '<div v-else-if="field.settings.ratingType === \'nps\'"',
-        );
-        $npsBranch = $this->between(
-            $preview,
-            '<div v-else-if="field.settings.ratingType === \'nps\'"',
-            "</div>\n        </div>",
-        );
-
-        $minimumExpression = "field.settings.minValue !== undefined && field.settings.minValue !== '' ? parseInt(field.settings.minValue)";
-
-        self::assertSame(1, substr_count($starBranch, $minimumExpression . ' : 1'));
-        self::assertSame(0, substr_count($starBranch, $minimumExpression . ' : 0'));
-
-        self::assertSame(0, substr_count($emojiBranch, $minimumExpression . ' : 1'));
-        self::assertSame(3, substr_count($emojiBranch, $minimumExpression . ' : 0'));
-
-        self::assertSame(0, substr_count($npsBranch, $minimumExpression . ' : 1'));
-        self::assertSame(2, substr_count($npsBranch, $minimumExpression . ' : 0'));
-        self::assertStringContainsString(
-            "v-for=\"n in (parseInt(field.settings.maxValue) || 10) - ({$minimumExpression} : 0) + 1\"",
-            $npsBranch,
-        );
-        self::assertStringContainsString(
-            '$' . "{ ({$minimumExpression} : 0) + n - 1 }",
-            $npsBranch,
-        );
-    }
-
-    private function between(string $value, string $startMarker, string $endMarker): string
-    {
-        $start = strpos($value, $startMarker);
-        self::assertNotFalse($start);
-
-        $end = strpos($value, $endMarker, $start);
-        self::assertNotFalse($end);
-
-        return substr($value, $start, $end - $start);
+        $nodes = array_column((new Rating())->defineFormBuilderPreviewSchema(), 'message', 'if');
+        foreach ([0, 1] as $min) {
+            foreach (range(3, 10) as $max) {
+                $count = $max - $min + 1;
+                $matches = array_filter($nodes, static fn($condition) => str_contains($condition, "field.minValue == $min && field.maxValue == $max)"), ARRAY_FILTER_USE_KEY);
+                self::assertCount(2, $matches);
+                self::assertContains(str_repeat('★', $count), $matches);
+                $emoji = array_values(array_filter($matches, static fn($message) => !str_contains($message, '★')))[0];
+                self::assertCount($count, explode('　', $emoji));
+            }
+        }
+        self::assertSame(implode('　', range(0, 10)), $nodes['(field.ratingType == "nps")']);
     }
 }

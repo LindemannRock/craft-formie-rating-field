@@ -33,7 +33,7 @@ final class TemplateLocalizationRegressionTest extends TestCase
         $settingsHtml = (new ReflectionClass($field))->getMethod('getSettingsHtml');
 
         self::assertNotSame(Rating::class, $settingsHtml->getDeclaringClass()->getName());
-        self::assertNotEmpty($field->defineSettingsSchema());
+        self::assertNotEmpty($field->defineFormBuilderSettingsSchema());
         self::assertArrayHasKey('ratingType', $field->getFieldDefaults());
         self::assertArrayHasKey('singleEmojiSelection', $field->getFieldDefaults());
     }
@@ -41,14 +41,14 @@ final class TemplateLocalizationRegressionTest extends TestCase
     public function testCustomEmojiLabelsDoNotDependOnSingleSelectionMode(): void
     {
         $schemaByName = [];
-        foreach ((new Rating())->defineSettingsSchema() as $setting) {
+        foreach ((new Rating())->defineFormBuilderSettingsSchema() as $setting) {
             if (isset($setting['name'])) {
                 $schemaByName[$setting['name']] = $setting;
             }
         }
 
-        self::assertSame('$get(ratingType).value == emoji', $schemaByName['singleEmojiSelection']['if']);
-        self::assertSame('$get(ratingType).value == emoji', $schemaByName['customLabels']['if']);
+        self::assertSame('ratingType == "emoji"', $schemaByName['singleEmojiSelection']['if']);
+        self::assertSame('ratingType == "emoji"', $schemaByName['customLabels']['if']);
     }
 
     public function testLocaleAwareNumberRenderingPreservesCountAndNpsPrecision(): void

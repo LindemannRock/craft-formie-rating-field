@@ -89,7 +89,8 @@ class StatisticsService extends Component
         $ratingCountRows = (new Query())
             ->select(['formId' => 'fo.id', 'cnt' => new Expression('COUNT(*)')])
             ->from(['fo' => '{{%formie_forms}}'])
-            ->innerJoin(['ff' => '{{%formie_fields}}'], '[[ff.layoutId]] = [[fo.layoutId]]')
+            ->innerJoin(['placement' => '{{%formie_form_fields}}'], '[[placement.layoutId]] = [[fo.layoutId]]')
+            ->innerJoin(['ff' => '{{%formie_fields}}'], '[[ff.id]] = [[placement.fieldId]]')
             ->where(['ff.type' => Rating::class])
             ->groupBy('fo.id')
             ->all();
@@ -561,7 +562,7 @@ class StatisticsService extends Component
             $siteId,
         )
             ->andWhere(['not', [$ratingExpr => null]])
-            ->andWhere(['!=', $ratingExpr, '']);
+            ->andWhere(['not in', $ratingExpr, ['', 'null']]);
     }
 
     /**
@@ -1534,7 +1535,7 @@ class StatisticsService extends Component
                 "{$submissionsTable}.isSpam" => false,
             ])
             ->andWhere(['not', [$ratingExpr => null]])
-            ->andWhere(['!=', $ratingExpr, ''])
+            ->andWhere(['not in', $ratingExpr, ['', 'null']])
             ->groupBy([$bucketExpr])
             ->orderBy([$bucketExpr]);
 
@@ -2110,7 +2111,7 @@ class StatisticsService extends Component
                 "{$submissionsTable}.isSpam" => false,
             ])
             ->andWhere(['not', [$valueExpr => null]])
-            ->andWhere(['!=', $valueExpr, '']);
+            ->andWhere(['not in', $valueExpr, ['', 'null']]);
 
         $bounds = DateRangeHelper::getBounds($dateRange);
         if ($bounds['start']) {

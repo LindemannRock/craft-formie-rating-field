@@ -9,6 +9,3 @@ parameters:
         - tests
     scanFiles:
         - tests/Stubs/BaseTestingBootstrap.php
-    ignoreErrors:
-        # CosmeticField from Formie properly implements FieldInterface but PHPStan can't resolve the hierarchy
-        - '#Interface craft\\base\\FieldInterface requires implementing class to extend craft\\base\\Field#'

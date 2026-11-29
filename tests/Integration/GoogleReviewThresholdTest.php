@@ -101,7 +101,7 @@ final class GoogleReviewThresholdTest extends TestCase
         $field = new Rating([
             'ratingType' => $ratingType,
         ]);
-        $settings = $field->defineSettingsSchema();
+        $settings = $field->defineFormBuilderSettingsSchema();
         $names = array_column($settings, 'name');
         $enableIndex = array_search('enableGoogleReview', $names, true);
         $thresholdIndex = array_search('googleReviewThreshold', $names, true);
