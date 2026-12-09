@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.0.0](https://github.com/LindemannRock/craft-formie-rating-field/compare/v3.24.0...v4.0.0) (2026-12-09)
+
+
+### Added
+
+* **fields:** support Formie 4 ratings ([999af54](https://github.com/LindemannRock/craft-formie-rating-field/commit/999af54baf21e674dd5dc4fa0be3a460e3bc5374))
+
+
+### Fixed
+
+* **statistics:** mask passwords and preserve readable grouped results ([aab89a6](https://github.com/LindemannRock/craft-formie-rating-field/commit/aab89a615363429c7f31412b803c0748bfbf7a5b))
+
+
+### Miscellaneous Chores
+
+* prepare Rating Field 4.0.0 release ([7a61de2](https://github.com/LindemannRock/craft-formie-rating-field/commit/7a61de2c70862a8403611f86453e06a445424388))
+
 ## [3.24.0](https://github.com/LindemannRock/craft-formie-rating-field/compare/v3.23.1...v3.24.0) - 2026-11-28
 
 
