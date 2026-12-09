@@ -18,6 +18,9 @@ use lindemannrock\formieratingfield\fields\Rating;
 use lindemannrock\formieratingfield\FormieRatingField;
 use lindemannrock\formieratingfield\traits\FormieSubmissionPermissionTrait;
 use verbb\formie\elements\Form;
+use verbb\formie\elements\Submission;
+use verbb\formie\fields\Password;
+use verbb\formie\helpers\FieldTraversal;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
@@ -729,12 +732,28 @@ class StatisticsController extends Controller
                 $dateRangeLabel,
             ])), $extension);
 
-            // Formie's export representation keeps tabular formats scalar-safe.
+            if (ExportHelper::normalizeFormat($format) === 'json') {
+                return ExportHelper::toJson([
+                    'form' => [
+                        'id' => $form->id,
+                        'title' => $form->title,
+                        'handle' => $form->handle,
+                    ],
+                    'groupBy' => $groupBy,
+                    'groupValue' => $groupValue,
+                    'dateRange' => $dateRange,
+                    'exportedAt' => date('Y-m-d H:i:s'),
+                    'totalSubmissions' => count($submissions),
+                    'submissions' => $this->groupJsonSubmissions($form, $submissions),
+                ], $filename);
+            }
+
+            $fields = $form->getFields();
             $headers = [
                 Craft::t('formie-rating-field', 'Date'),
                 Craft::t('formie-rating-field', 'Submission ID'),
             ];
-            foreach ($form->getFields() as $field) {
+            foreach ($fields as $field) {
                 $headers[] = $field->label;
             }
 
@@ -745,44 +764,12 @@ class StatisticsController extends Controller
                     $submission->id,
                 ];
 
-                foreach ($form->getFields() as $field) {
-                    $value = $submission->getFieldValueAsString($field->handle);
+                foreach ($fields as $field) {
+                    $value = $submission->getFieldValueForReport($field->handle);
                     $row[] = $value ?? '';
                 }
 
                 $rows[] = $row;
-            }
-
-            // Formie's JSON representation preserves structured field values.
-            $jsonData = [
-                'form' => [
-                    'id' => $form->id,
-                    'title' => $form->title,
-                    'handle' => $form->handle,
-                ],
-                'groupBy' => $groupBy,
-                'groupValue' => $groupValue,
-                'dateRange' => $dateRange,
-                'exportedAt' => date('Y-m-d H:i:s'),
-                'totalSubmissions' => count($submissions),
-                'submissions' => [],
-            ];
-
-            foreach ($submissions as $submission) {
-                $submissionData = [
-                    'id' => $submission->id,
-                    'dateCreated' => $submission->dateCreated->format('Y-m-d H:i:s'),
-                    'fields' => [],
-                ];
-
-                foreach ($form->getFields() as $field) {
-                    $submissionData['fields'][$field->handle] = [
-                        'label' => $field->label,
-                        'value' => $submission->getFieldValueAsData($field->handle),
-                    ];
-                }
-
-                $jsonData['submissions'][] = $submissionData;
             }
 
             return ExportHelper::dispatchTable(
@@ -793,7 +780,6 @@ class StatisticsController extends Controller
                 excelOptions: [
                     'sheetTitle' => Craft::t('formie-rating-field', 'Statistics'),
                 ],
-                jsonData: $jsonData,
             );
         } catch (\Throwable $e) {
             Craft::error('Group statistics export failed: ' . (string)$e, __METHOD__);
@@ -806,6 +792,50 @@ class StatisticsController extends Controller
 
             return $this->redirect($request->getReferrer() ?? 'formie-rating-field/statistics');
         }
+    }
+
+    /**
+     * @param Submission[] $submissions
+     */
+    private function groupJsonSubmissions(Form $form, array $submissions): array
+    {
+        $rows = [];
+        $fields = $form->getFields();
+        $protected = [];
+        foreach ($fields as $field) {
+            foreach (FieldTraversal::recursively([$field]) as $descendant) {
+                if ($descendant instanceof Password) {
+                    $protected[$field->handle] = true;
+                    break;
+                }
+            }
+        }
+
+        foreach ($submissions as $submission) {
+            $locked = $submission->getLockedContent();
+            $submissionData = [
+                'id' => $submission->id,
+                'dateCreated' => $submission->dateCreated->format('Y-m-d H:i:s'),
+                'fields' => [],
+            ];
+
+            foreach ($fields as $field) {
+                // Formie's submission-wide data projection rejects even readable siblings of a locked field.
+                // Use the field's data projection for ordinary JSON values and its safe export for protected content.
+                $value = isset($locked[$field->uid]) || isset($protected[$field->handle])
+                    ? $submission->getFieldValueForExport($field->handle)
+                    : $field->getValueAsData($submission->getFieldValue($field->handle), $submission);
+
+                $submissionData['fields'][$field->handle] = [
+                    'label' => $field->label,
+                    'value' => $value,
+                ];
+            }
+
+            $rows[] = $submissionData;
+        }
+
+        return $rows;
     }
 
     /**

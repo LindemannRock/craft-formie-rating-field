@@ -234,8 +234,7 @@ final class StatisticsControllerGroupByTest extends TestCase
         self::assertLessThan($try, $access);
         self::assertLessThan($dispatch, $try);
         self::assertLessThan($catch, $dispatch);
-        self::assertStringContainsString('$submission->getFieldValueAsString($field->handle)', $body);
-        self::assertStringContainsString('$submission->getFieldValueAsData($field->handle)', $body);
+        self::assertStringContainsString('$submission->getFieldValueForReport($field->handle)', $body);
         self::assertStringNotContainsString('$submission->getFieldValue($field->handle)', $body);
         self::assertStringContainsString("return \$this->redirect(\$request->getReferrer() ?? 'formie-rating-field/statistics');", $body);
     }

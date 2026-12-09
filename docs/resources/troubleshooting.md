@@ -137,6 +137,10 @@ If scheduled generation remains missing after the other operation finishes, chec
 
 **Why:** The cap is applied after the group, date-range, and site filters, so submissions from other groups do not consume it. A group with more matching submissions than the configured limit is still truncated to protect the server from an out-of-memory failure.
 
+## A grouped submission shows a masked or unavailable value
+
+Formie masks populated Password fields in group detail and in CSV, Excel and JSON downloads. If an encrypted field shows `[encrypted: unavailable]`, Formie could not decrypt it with the keys available in this environment. The download still includes readable fields in that submission and the other matching submissions. To recover the original field value, check the encryption keys for the environment where the submission was saved.
+
 ## A group named 0 cannot be opened or exported
 
 **Quick checks:**

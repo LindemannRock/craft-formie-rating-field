@@ -118,8 +118,7 @@
     </td>
     {% for formField in form.getFields() %}
         {% if formField.handle != groupBy %}
-            {% set value = item.getFieldValue(formField.handle) %}
-            {% set displayValue = formField.getValueAsString(value, item) %}
+            {% set displayValue = item.getFieldValueForReport(formField.handle) %}
             <td>
                 {% if displayValue is not null and displayValue is not same as('') %}
                     {{ displayValue|length > 100 ? displayValue|slice(0, 100) ~ '...' : displayValue }}

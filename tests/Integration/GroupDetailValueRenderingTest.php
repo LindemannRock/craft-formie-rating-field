@@ -13,9 +13,12 @@ namespace lindemannrock\formieratingfield\tests\Integration;
 use Craft;
 use lindemannrock\formieratingfield\tests\TestCase;
 use verbb\formie\base\Field;
+use verbb\formie\elements\Form;
 use verbb\formie\elements\Submission;
+use verbb\formie\fields\Password;
 use verbb\formie\fields\Phone;
 use verbb\formie\fields\SingleLineText;
+use verbb\formie\models\FieldLayout;
 
 /**
  * Covers native Formie presentation of group-detail field values.
@@ -68,33 +71,32 @@ final class GroupDetailValueRenderingTest extends TestCase
         );
     }
 
-    public function testGroupDetailTemplateUsesNativeFormiePresentation(): void
+    public function testPopulatedPasswordIsMaskedInTheDetailCell(): void
     {
-        $template = file_get_contents(dirname(__DIR__, 2) . '/src/templates/statistics/group-detail.twig');
-        self::assertIsString($template);
+        $hash = password_hash('synthetic detail fixture', PASSWORD_DEFAULT);
+        $field = new Password();
+        $submission = new Submission();
+        $rendered = $this->renderTableValue($field, $hash, $submission);
 
-        self::assertStringContainsString('formField.getValueAsString(value, item)', $template);
-        self::assertStringNotContainsString("value|join(', ')", $template);
-        self::assertStringContainsString('displayValue|length > 100', $template);
-        self::assertStringNotContainsString('displayValue|raw', $template);
+        self::assertMatchesRegularExpression('/^•+$/u', $rendered);
+        self::assertStringNotContainsString($hash, $rendered);
     }
 
     private function renderTableValue(Field $field, mixed $value, Submission $submission): string
     {
-        return trim(Craft::$app->getView()->renderString(
-            <<<'TWIG'
-                {% set displayValue = formField.getValueAsString(value, submission) %}
-                {% if displayValue is not null and displayValue is not same as('') %}
-                    {{ displayValue|length > 100 ? displayValue|slice(0, 100) ~ '...' : displayValue }}
-                {% else %}
-                    —
-                {% endif %}
-                TWIG,
-            [
-                'formField' => $field,
-                'value' => $value,
-                'submission' => $submission,
-            ],
-        ));
+        $field->handle = 'answer';
+        $layout = new FieldLayout();
+        $layout->setPages([['rows' => [['fields' => [$field]]]]]);
+        $form = new Form();
+        $form->setFormLayout($layout);
+        $submission->setForm($form);
+        $submission->setFieldValue('answer', $value);
+
+        $template = file_get_contents(dirname(__DIR__, 2) . '/src/templates/statistics/group-detail.twig');
+        self::assertIsString($template);
+        self::assertSame(1, preg_match('/{% block tableRow %}.*?({% for formField .*?{% endfor %})/s', $template, $match));
+        $html = Craft::$app->getView()->renderString($match[1], ['form' => $form, 'item' => $submission, 'groupBy' => 'branch']);
+
+        return trim(strip_tags($html));
     }
 }
