@@ -81,6 +81,10 @@
 		}
 	},
 	"extra": {
+		"branch-alias": {
+			"dev-main": "4.x-dev",
+			"dev-formie-3": "3.x-dev"
+		},
 		"name": "Formie Rating Field",
 		"handle": "formie-rating-field",
 		"developer": "LindemannRock",
