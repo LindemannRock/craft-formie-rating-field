@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - formie-3
 
 permissions:
   contents: write
@@ -15,6 +16,8 @@ jobs:
     steps:
       - uses: googleapis/release-please-action@v5
         id: release
+        with:
+          target-branch: ${{ github.ref_name }}
 
       - uses: actions/checkout@v6
         if: ${{ steps.release.outputs.pr }}
