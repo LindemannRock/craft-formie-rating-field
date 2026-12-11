@@ -33,7 +33,7 @@ use yii\queue\serializers\JsonSerializer;
 /**
  * Runs interrupted reservations in a disposable Craft project.
  *
- * @since 4.1.0
+ * @since 4.0.1
  */
 final class CacheGenerationReplayTest extends TestCase
 {

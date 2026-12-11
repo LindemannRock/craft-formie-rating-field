@@ -54,20 +54,20 @@ class GenerateCacheJob extends BaseJob implements RetryableJobInterface
      * @var list<array{formId: int, fieldHandle: string, dateRange: string, groupBy: ?string}>|null
      * Remaining batches in reverse order. Public for Yii's JSON queue serializer.
      * @internal
-     * @since 4.1.0
+     * @since 4.0.1
      */
     public ?array $remainingBatches = null;
 
     /**
      * @var list<string> Committed Craft rows awaiting proxy notification.
      * @internal
-     * @since 4.1.0
+     * @since 4.0.1
      */
     public array $pendingNotifications = [];
 
     /**
      * @internal
-     * @since 4.1.0
+     * @since 4.0.1
      */
     public static function onReservation(ExecEvent $event): void
     {

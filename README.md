@@ -3,9 +3,9 @@
 # Formie Rating Field for Craft CMS
 
 [![Latest Version](https://img.shields.io/packagist/v/lindemannrock/craft-formie-rating-field.svg)](https://packagist.org/packages/lindemannrock/craft-formie-rating-field)
-[![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.3%2B-orange.svg)](https://craftcms.com/)
-[![Formie](https://img.shields.io/badge/Formie-4.1+-purple.svg)](https://verbb.io/craft-plugins/formie)
-[![Plugin Base](https://img.shields.io/badge/Plugin%20Base-5.40%2B-4c6ef5.svg)](https://github.com/LindemannRock/craft-plugin-base)
+[![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.6%2B-orange.svg)](https://craftcms.com/)
+[![Formie](https://img.shields.io/badge/Formie-4.2.1%2B-purple.svg)](https://verbb.io/craft-plugins/formie)
+[![Plugin Base](https://img.shields.io/badge/Plugin%20Base-5.41.1%2B-4c6ef5.svg)](https://github.com/LindemannRock/craft-plugin-base)
 [![PHP](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://php.net/)
 [![License](https://img.shields.io/packagist/l/lindemannrock/craft-formie-rating-field.svg)](LICENSE.md)
 
@@ -26,10 +26,10 @@ A Craft CMS plugin that adds star, emoji, and NPS (Net Promoter Score) rating fi
 
 ## Requirements
 
-- Craft CMS 5.12.3 or greater
+- Craft CMS 5.12.6 or greater
 - PHP 8.2 or greater
-- [Formie](https://verbb.io/craft-plugins/formie) 4.1+ (required by Composer; install in CP)
-- [LindemannRock Plugin Base](https://github.com/LindemannRock/craft-plugin-base) 5.40+ (required by Composer)
+- [Formie](https://verbb.io/craft-plugins/formie) 4.2.1+ (required by Composer; install in CP)
+- [LindemannRock Plugin Base](https://github.com/LindemannRock/craft-plugin-base) 5.41.1+ (required by Composer)
 
 ## Installation
 

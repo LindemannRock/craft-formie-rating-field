@@ -51,7 +51,7 @@ class StatisticsCacheScheduler
      *
      * @param callable(callable(): void): void $checkpoint
      * @internal
-     * @since 4.1.0
+     * @since 4.0.1
      */
     public function withPendingAdmission(Settings $settings, callable $checkpoint): RecurringQueueResult
     {

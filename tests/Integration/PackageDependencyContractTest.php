@@ -29,9 +29,9 @@ final class PackageDependencyContractTest extends TestCase
         );
         $constraint = $composer['require']['craftcms/cms'];
 
-        self::assertSame('^5.12.3', $constraint);
-        self::assertFalse(Semver::satisfies('5.12.2', $constraint));
-        self::assertTrue(Semver::satisfies('5.12.3', $constraint));
+        self::assertSame('^5.12.6', $constraint);
+        self::assertFalse(Semver::satisfies('5.12.5', $constraint));
+        self::assertTrue(Semver::satisfies('5.12.6', $constraint));
         self::assertTrue(Semver::satisfies('5.99.0', $constraint));
         self::assertFalse(Semver::satisfies('6.0.0', $constraint));
     }
@@ -45,10 +45,26 @@ final class PackageDependencyContractTest extends TestCase
         );
         $constraint = $composer['require']['lindemannrock/craft-plugin-base'];
 
-        self::assertSame('^5.40', $constraint);
-        self::assertFalse(Semver::satisfies('5.39.99', $constraint));
-        self::assertTrue(Semver::satisfies('5.40.0', $constraint));
+        self::assertSame('^5.41.1', $constraint);
+        self::assertFalse(Semver::satisfies('5.41.0', $constraint));
+        self::assertTrue(Semver::satisfies('5.41.1', $constraint));
         self::assertTrue(Semver::satisfies('5.99.0', $constraint));
         self::assertFalse(Semver::satisfies('6.0.0', $constraint));
+    }
+
+    public function testFormieFloorExcludesAffectedEarlierReleases(): void
+    {
+        $composer = json_decode(
+            (string)file_get_contents(dirname(__DIR__, 2) . '/composer.json'),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $constraint = $composer['require']['verbb/formie'];
+
+        self::assertSame('^4.2.1', $constraint);
+        self::assertFalse(Semver::satisfies('4.2.0', $constraint));
+        self::assertTrue(Semver::satisfies('4.2.1', $constraint));
+        self::assertTrue(Semver::satisfies('4.99.0', $constraint));
+        self::assertFalse(Semver::satisfies('5.0.0', $constraint));
     }
 }
