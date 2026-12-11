@@ -92,6 +92,10 @@ Common issues and how to resolve them. If something here doesn't cover your case
 
 Formie Rating Field keeps one recurring scheduled cache-generation master job in Craft's queue. Manual cache-generation jobs and per-batch jobs can appear separately while a cache rebuild is running.
 
+If a worker stops during cache generation, let Craft resume the same master job. It queues the remaining field, date-range and grouping combinations and keeps cache entries that its children already generated. Starting a new manual generation clears the requested form’s cache, or all statistics caches if you selected all forms.
+
+A master that first ran on an older plugin version has no record of the batches it already queued. Check those jobs before retrying it after an upgrade.
+
 During bootstrap, the plugin collapses duplicate pending scheduled-master rows automatically, including older pre-release scheduled rows that do not carry the current `scheduledMaster` marker. If duplicates keep returning after a deployment, confirm all web workers are running the same plugin version and that old queue workers have been restarted.
 
 Craft stores queue job descriptions when rows are queued, so date/time format changes apply to newly queued rows. Existing delayed rows keep their old label until they run or are requeued. Queue labels stay compact: numeric months render numerically, while short and long month settings both render as short month names.

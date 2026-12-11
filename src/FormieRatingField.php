@@ -21,6 +21,7 @@ use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\feedme\events\RegisterFeedMeFieldsEvent;
 use craft\feedme\services\Fields as FeedMeFields;
+use craft\queue\Queue;
 use craft\services\Dashboard;
 use craft\services\UserPermissions;
 use craft\services\Utilities;
@@ -31,6 +32,7 @@ use lindemannrock\base\helpers\CpNavHelper;
 use lindemannrock\base\helpers\PluginHelper;
 use lindemannrock\formieratingfield\fields\Rating;
 use lindemannrock\formieratingfield\integrations\feedme\fields\Rating as FeedMeRatingField;
+use lindemannrock\formieratingfield\jobs\GenerateCacheJob;
 use lindemannrock\formieratingfield\models\Settings;
 use lindemannrock\formieratingfield\services\StatisticsCacheScheduler;
 use lindemannrock\formieratingfield\services\StatisticsService;
@@ -105,6 +107,8 @@ class FormieRatingField extends Plugin
         $this->setComponents([
             'statistics' => StatisticsService::class,
         ]);
+
+        Event::on(Queue::class, Queue::EVENT_BEFORE_EXEC, GenerateCacheJob::onReservation(...));
 
         // Register console commands
         if (Craft::$app instanceof ConsoleApplication) {

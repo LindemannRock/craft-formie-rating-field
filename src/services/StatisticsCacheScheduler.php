@@ -39,19 +39,40 @@ class StatisticsCacheScheduler
      */
     public function ensurePending(Settings $settings): RecurringQueueResult
     {
+        $result = $this->withPendingAdmission($settings, static fn(callable $ensure) => $ensure());
+        if ($result->missedLock()) {
+            Craft::debug('Skipped recurring cache scheduling because the schedule mutex is already held.', __METHOD__);
+        }
+        return $result;
+    }
+
+    /**
+     * Let a reserved master commit its successor and checkpoint before releasing the schedule lock.
+     *
+     * @param callable(callable(): void): void $checkpoint
+     * @internal
+     * @since 4.1.0
+     */
+    public function withPendingAdmission(Settings $settings, callable $checkpoint): RecurringQueueResult
+    {
         $mutex = Craft::$app->getMutex();
 
         if (!$mutex->acquire(self::SCHEDULE_MUTEX)) {
-            Craft::debug('Skipped recurring cache scheduling because the schedule mutex is already held.', __METHOD__);
-
             return new RecurringQueueResult(RecurringQueueResult::STATUS_LOCK_MISSED);
         }
 
         try {
-            $result = $this->ensurePendingUnlocked($settings);
-            if ($result->missedLock()) {
-                throw new \RuntimeException('Unable to acquire the portable recurring cache schedule lock.');
-            }
+            $result = new RecurringQueueResult(RecurringQueueResult::STATUS_SKIPPED);
+            $ensure = function() use ($settings, &$result): void {
+                $result = $this->ensurePendingUnlocked($settings);
+                if ($result->missedLock()) {
+                    throw new \RuntimeException('Unable to acquire the portable recurring cache schedule lock.');
+                }
+                if ($result->wasCreated() && !$result->hasPending()) {
+                    throw new \RuntimeException('Unable to admit the recurring cache schedule.');
+                }
+            };
+            $checkpoint($ensure);
 
             return $result;
         } finally {

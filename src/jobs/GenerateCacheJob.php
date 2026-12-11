@@ -9,7 +9,12 @@
 namespace lindemannrock\formieratingfield\jobs;
 
 use Craft;
+use craft\db\Query;
+use craft\helpers\DateTimeHelper;
+use craft\helpers\Queue as QueueHelper;
 use craft\queue\BaseJob;
+use craft\queue\jobs\Proxy;
+use craft\queue\Queue;
 use DateTime;
 use lindemannrock\base\helpers\DateFormatHelper;
 use lindemannrock\base\helpers\ScheduleHelper;
@@ -18,6 +23,8 @@ use lindemannrock\formieratingfield\FormieRatingField;
 use lindemannrock\formieratingfield\services\StatisticsCacheScheduler;
 use lindemannrock\formieratingfield\services\StatisticsService;
 use verbb\formie\elements\Form;
+use yii\queue\ExecEvent;
+use yii\queue\PushEvent;
 use yii\queue\RetryableJobInterface;
 
 /**
@@ -39,6 +46,35 @@ class GenerateCacheJob extends BaseJob implements RetryableJobInterface
     use QueueTtrTrait;
 
     private const DATE_RANGES = ['last7days', 'last30days', 'last90days', 'all'];
+
+    // Only populated by a real queue reservation. Direct executions have no row to resume.
+    private ?string $reservationId = null;
+
+    /**
+     * @var list<array{formId: int, fieldHandle: string, dateRange: string, groupBy: ?string}>|null
+     * Remaining batches in reverse order. Public for Yii's JSON queue serializer.
+     * @internal
+     * @since 4.1.0
+     */
+    public ?array $remainingBatches = null;
+
+    /**
+     * @var list<string> Committed Craft rows awaiting proxy notification.
+     * @internal
+     * @since 4.1.0
+     */
+    public array $pendingNotifications = [];
+
+    /**
+     * @internal
+     * @since 4.1.0
+     */
+    public static function onReservation(ExecEvent $event): void
+    {
+        if ($event->job instanceof self) {
+            $event->job->reservationId = (string)$event->id;
+        }
+    }
 
     /**
      * @var bool Whether to reschedule after completion
@@ -124,16 +160,16 @@ class GenerateCacheJob extends BaseJob implements RetryableJobInterface
         // A job with no field handle is a master job. It expands into concrete
         // per-field batches for either all forms or one requested form.
         if ($this->currentBatch === 1 && $this->fieldHandle === null) {
-            if ($this->formId === null) {
-                $statisticsService->clearAllCache();
-                Craft::info('Cleared all statistics cache before regeneration', __METHOD__);
-                $this->queueAllBatches($statisticsService);
+            if ($queue instanceof Queue && $this->reservationId !== null) {
+                $this->resumeMaster($queue, $this->reservationId);
             } else {
-                $this->queueFormBatches($statisticsService, $this->formId);
-            }
-
-            if ($this->reschedule) {
-                $this->scheduleNext();
+                $this->planBatches($statisticsService);
+                while ($this->remainingBatches !== []) {
+                    $this->pushNextBatch(Craft::$app->getQueue());
+                }
+                if ($this->reschedule) {
+                    $this->scheduleNext();
+                }
             }
 
             return;
@@ -143,68 +179,150 @@ class GenerateCacheJob extends BaseJob implements RetryableJobInterface
         $this->processBatch($statisticsService, $queue);
     }
 
-    /**
-     * Calculate and queue all batches
-     */
-    private function queueAllBatches(StatisticsService $statisticsService): void
+    private function planBatches(StatisticsService $statistics): void
     {
-        $formsWithRatings = $statisticsService->getFormsWithRatingFields();
-
         $batches = [];
-
-        foreach ($formsWithRatings as $item) {
-            $form = $item['form'];
-            if (!$form instanceof Form) {
-                continue;
+        if ($this->formId === null) {
+            $statistics->clearAllCache();
+            foreach ($statistics->getFormsWithRatingFields() as $item) {
+                if ($item['form'] instanceof Form) {
+                    array_push($batches, ...$this->buildBatchesForForm($statistics, $item['form']));
+                }
             }
-
-            $batches = array_merge($batches, $this->buildBatchesForForm($statisticsService, $form));
+        } else {
+            $form = Form::find()->id($this->formId)->one();
+            if ($form instanceof Form) {
+                $statistics->clearCacheForForm($this->formId);
+                $batches = $this->buildBatchesForForm($statistics, $form);
+            } else {
+                Craft::warning("Skipping cache generation for missing form ID {$this->formId}", __METHOD__);
+            }
         }
 
-        $this->queueBatches($batches);
+        $this->totalBatches = count($batches);
+        $this->remainingBatches = array_reverse($batches);
     }
 
-    /**
-     * Calculate and queue batches for one form.
-     */
-    private function queueFormBatches(StatisticsService $statisticsService, int $formId): void
+    private function pushNextBatch(\yii\queue\Queue $queue): void
     {
-        $form = Form::find()->id($formId)->one();
+        $batch = array_pop($this->remainingBatches);
+        $id = $queue->push(new self($batch + [
+            'currentBatch' => $this->totalBatches - count($this->remainingBatches),
+            'totalBatches' => $this->totalBatches,
+        ]));
+        if ($id === null) {
+            throw new \RuntimeException('Statistics cache batch admission was declined.');
+        }
+    }
 
-        if (!$form instanceof Form) {
-            Craft::warning("Skipping cache generation for missing form ID {$formId}", __METHOD__);
+    private function resumeMaster(Queue $queue, string $id): void
+    {
+        $component = $queue === Craft::$app->getQueue()
+            ? 'queue'
+            : array_search($queue, Craft::$app->getComponents(false), true);
+        if (!is_string($component) || $queue->db->getTransaction() !== null) {
+            throw new \RuntimeException('Cache generation requires a registered queue and an independent transaction.');
+        }
+
+        $notified = null;
+        do {
+            $step = $this->advance($queue, $id, $component, $notified);
+            if ($step === 'schedule') {
+                // Keep the scheduler mutex through commit so bootstrap and settings changes see the successor.
+                $result = (new StatisticsCacheScheduler())->withPendingAdmission(
+                    FormieRatingField::$plugin->getSettings(),
+                    function(callable $ensure) use ($queue, $id, $component): void {
+                        $this->advance($queue, $id, $component, null, $ensure);
+                    },
+                );
+                if ($result->missedLock()) {
+                    throw new \RuntimeException('Unable to acquire the recurring statistics cache schedule lock.');
+                }
+            } elseif ($step !== null && $step !== 'continue') {
+                $this->notifyProxy($queue, $component, $step);
+                $notified = $step;
+            }
+        } while ($step !== null);
+    }
+
+    /** Return the next proxy row ID, schedule/continue, or null when the master is finished. */
+    private function advance(Queue $queue, string $id, string $component, ?string $notified, ?callable $ensure = null): ?string
+    {
+        $db = $queue->db;
+        return $db->transaction(function() use ($queue, $db, $id, $component, $notified, $ensure): ?string {
+            $exists = $db->createCommand('SELECT [[id]] FROM ' . $db->quoteTableName($queue->tableName) .
+                ' WHERE [[id]] = :id FOR UPDATE', [':id' => $id])->queryScalar();
+            if ($exists === false) {
+                return null;
+            }
+            $stored = $queue->getJobDetails($id)['job'];
+            if (!$stored instanceof self) {
+                throw new \RuntimeException('The statistics cache master row changed.');
+            }
+            $pending = $stored->pendingNotifications[0] ?? null;
+            if ($pending !== null) {
+                if ($pending !== $notified) {
+                    return $pending;
+                }
+                array_shift($stored->pendingNotifications);
+            } elseif ($stored->remainingBatches === null) {
+                // No child can commit until invalidation and the original matrix are checkpointed.
+                $stored->planBatches(FormieRatingField::$plugin->statistics);
+            } elseif ($stored->remainingBatches !== []) {
+                $stored->deferNotifications($queue, $component, fn() => $stored->pushNextBatch($queue));
+            } elseif ($stored->reschedule) {
+                if ($ensure === null) {
+                    return 'schedule';
+                }
+                $stored->deferNotifications($queue, $component, $ensure);
+                $stored->reschedule = false;
+            } else {
+                return null;
+            }
+            $db->createCommand()->update($queue->tableName, [
+                'job' => $queue->serializer->serialize($stored),
+                'timeUpdated' => DateTimeHelper::currentTimeStamp(),
+            ], ['id' => $id])->execute();
+            return 'continue';
+        });
+    }
+
+    /** Craft publishes its proxy envelope during push, before the enclosing DB transaction commits. */
+    private function deferNotifications(Queue $queue, string $component, callable $push): void
+    {
+        $proxy = $queue->proxyQueue;
+        if ($proxy === null) {
+            $push();
             return;
         }
-
-        $statisticsService->clearCacheForForm($formId);
-        Craft::info("Cleared statistics cache for form {$formId} before regeneration", __METHOD__);
-
-        $this->queueBatches($this->buildBatchesForForm($statisticsService, $form));
+        $capture = function(PushEvent $event) use ($component): void {
+            if ($event->job instanceof Proxy && $event->job->queue === $component) {
+                $this->pendingNotifications[] = (string)$event->job->jobId;
+                $event->handled = true;
+            }
+        };
+        $proxy->on(Queue::EVENT_BEFORE_PUSH, $capture, null, false);
+        try {
+            $push();
+        } finally {
+            $proxy->off(Queue::EVENT_BEFORE_PUSH, $capture);
+        }
     }
 
-    /**
-     * Queue concrete batch jobs.
-     *
-     * @param list<array{formId: int, fieldHandle: string, dateRange: string, groupBy: string|null}> $batches
-     */
-    private function queueBatches(array $batches): void
+    private function notifyProxy(Queue $queue, string $component, string $id): void
     {
-        $totalBatches = count($batches);
-
-        foreach ($batches as $index => $batchConfig) {
-            Craft::$app->getQueue()->push(new self([
-                'formId' => $batchConfig['formId'],
-                'fieldHandle' => $batchConfig['fieldHandle'],
-                'dateRange' => $batchConfig['dateRange'],
-                'groupBy' => $batchConfig['groupBy'],
-                'currentBatch' => $index + 1,
-                'totalBatches' => $totalBatches,
-                'reschedule' => false,
-                'scheduledMaster' => false,
-            ]));
+        $child = $queue->db->usePrimary(fn() => (new Query())->from($queue->tableName)
+            ->select(['timePushed', 'delay', 'priority', 'ttr'])
+            ->where(['id' => $id, 'timeUpdated' => null, 'fail' => false])->one($queue->db));
+        if ($child === false || $queue->proxyQueue === null) {
+            return;
         }
-
-        Craft::info("Queued {$totalBatches} cache generation batches", __METHOD__);
+        $delay = max(0, $child['timePushed'] + $child['delay'] - DateTimeHelper::currentTimeStamp());
+        $priority = (int)$child['priority'];
+        $proxy = new Proxy(['queue' => $component, 'jobId' => $id]);
+        if (QueueHelper::push($proxy, $priority === 1024 ? null : $priority, $delay, (int)$child['ttr'], $queue->proxyQueue) === null) {
+            throw new \RuntimeException('Statistics cache proxy notification was declined.');
+        }
     }
 
     /**
@@ -308,7 +426,7 @@ class GenerateCacheJob extends BaseJob implements RetryableJobInterface
         $settings = FormieRatingField::$plugin->getSettings();
 
         // Show batch info if this is a specific batch
-        if ($this->totalBatches > 1) {
+        if ($this->fieldHandle !== null && $this->totalBatches > 1) {
             return Craft::t('formie-rating-field', '{pluginName}: Generating cache (batch {current} of {total})', [
                 'pluginName' => $settings->getDisplayName(),
                 'current' => $this->currentBatch,
