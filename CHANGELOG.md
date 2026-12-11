@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.0.1](https://github.com/LindemannRock/craft-formie-rating-field/compare/v4.0.0...v4.0.1) (2026-12-11)
+
+
+### Fixed
+
+* **cache:** resume generation without queuing duplicate field jobs ([8c2cd65](https://github.com/LindemannRock/craft-formie-rating-field/commit/8c2cd650a6df62e54c5677af99455beea860f74b))
+* **deps:** require Craft 5.12.6, Base 5.41.1 and Formie 4.2.1 ([13d05cb](https://github.com/LindemannRock/craft-formie-rating-field/commit/13d05cb5ff6a283e2c0bde0f0ea1cdb7c743170b))
+
 ## [4.0.0](https://github.com/LindemannRock/craft-formie-rating-field/compare/v3.24.0...v4.0.0) - 2026-12-09
 
 
