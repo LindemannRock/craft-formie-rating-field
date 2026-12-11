@@ -1,6 +1,6 @@
 # Changelog
 
-## [4.0.1](https://github.com/LindemannRock/craft-formie-rating-field/compare/v4.0.0...v4.0.1) (2026-12-11)
+## [4.0.1](https://github.com/LindemannRock/craft-formie-rating-field/compare/v4.0.0...v4.0.1) - 2026-12-11
 
 
 ### Fixed
