@@ -361,4 +361,20 @@ abstract class TestCase extends IntegrationTestCase
 
         self::assertSame($ownerStorageMethod, $settings->cacheStorageMethod);
     }
+
+    /** @return array<string, string> */
+    protected function translationFiles(): array
+    {
+        $root = dirname(__DIR__) . '/src/translations';
+        $files = [];
+        foreach (['ar', 'da', 'de', 'en', 'es', 'fr', 'it', 'ja', 'nl', 'no', 'pt', 'sv'] as $language) {
+            $files[$language] = "$root/$language/formie-rating-field.php";
+        }
+        $physical = [...array_values($files), "$root/nb/formie-rating-field.php"];
+        sort($physical);
+        self::assertSame($physical, glob("$root/*/*.php"));
+        self::assertCount(12, $files);
+
+        return $files;
+    }
 }

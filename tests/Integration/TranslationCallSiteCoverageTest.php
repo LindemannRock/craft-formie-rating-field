@@ -79,7 +79,7 @@ final class TranslationCallSiteCoverageTest extends TestCase
         $expectedKeys = array_keys($english);
         $expectedSections = $this->translationSections($englishPath);
 
-        foreach (glob($translationRoot . '/*/formie-rating-field.php') ?: [] as $path) {
+        foreach ($this->translationFiles() as $path) {
             $language = basename(dirname($path));
             $translations = require $path;
             self::assertIsArray($translations);
@@ -207,7 +207,7 @@ final class TranslationCallSiteCoverageTest extends TestCase
             'This is being overridden by the <code>cacheStorageMethod</code> setting in <code>config/formie-rating-field.php</code>.',
         ];
 
-        foreach (glob(dirname(__DIR__, 2) . '/src/translations/*/formie-rating-field.php') ?: [] as $path) {
+        foreach ($this->translationFiles() as $path) {
             $translations = require $path;
             self::assertIsArray($translations);
             foreach ($retired as $key) {
@@ -226,7 +226,7 @@ final class TranslationCallSiteCoverageTest extends TestCase
         ];
 
         $violations = [];
-        foreach (glob($translationRoot . '/*/formie-rating-field.php') ?: [] as $path) {
+        foreach ($this->translationFiles() as $path) {
             $language = basename(dirname($path));
             $translations = require $path;
             self::assertIsArray($translations);

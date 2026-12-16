@@ -411,21 +411,6 @@ final class TemplateLocalizationRegressionTest extends TestCase
     }
 
     /**
-     * @return array<string, string>
-     */
-    private function translationFiles(): array
-    {
-        $files = [];
-        foreach (glob(dirname(__DIR__, 2) . '/src/translations/*/formie-rating-field.php') ?: [] as $filename) {
-            $files[basename(dirname($filename))] = $filename;
-        }
-
-        self::assertCount(12, $files);
-
-        return $files;
-    }
-
-    /**
      * @param class-string $class
      */
     private function methodSource(string $class, string $method): string
