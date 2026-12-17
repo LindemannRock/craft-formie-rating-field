@@ -261,3 +261,40 @@ test('emoji labels and single-selection highlighting remain independent', () => 
     assert.equal(singleWithLabel.container.querySelector('.fui-rating-selected-label').textContent, '3 label');
     assert.equal(singleWithLabel.container.querySelectorAll('.fui-rating-selected').length, 1);
 });
+
+test('packaged controls use field-local names without Craft in RTL', async (t) => {
+    const field = options => `<lr-formie-rating>${starSelect(options)}</lr-formie-rating>`;
+    const attributes = 'data-rating-label="التقييم" data-rating-stars="{value} نجوم"';
+    const markup = [
+        field({ attributes, value: '2.5' }),
+        field({ attributes: 'aria-label="A &amp; B" data-rating-label="Other" data-rating-stars="&quot;{value}&quot; &lt;stars&gt;"' }),
+        field({}),
+        field({ attributes, type: 'emoji', half: false }),
+        field({ attributes, type: 'nps' }),
+    ].join('');
+    const dom = new JSDOM(`<html dir="rtl"><body>${markup}</body></html>`, {
+        runScripts: 'outside-only',
+        pretendToBeVisual: true,
+    });
+    t.after(() => dom.window.close());
+    dom.window.eval(readFileSync(require.resolve('../dist/js/rating.js'), 'utf8'));
+    await new Promise(resolve => dom.window.requestAnimationFrame(resolve));
+
+    const [arabic, explicit, fallback, emoji, nps] = dom.window.document.querySelectorAll('[role="radiogroup"]');
+    const label = element => element.getAttribute('aria-label');
+    const choice = (group, value) => group.querySelector(`[data-value="${value}"]`);
+    assert.equal(label(arabic), 'التقييم');
+    assert.equal(label(choice(arabic, 3)), '2.5 نجوم');
+    assert.equal(label(choice(arabic, 0)), '0 label');
+    arabic.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    assert.equal(arabic.nextElementSibling.value, '3');
+    assert.equal(label(choice(arabic, 3)), '3 نجوم');
+    assert.equal(label(explicit), 'A & B');
+    assert.equal(label(choice(explicit, 3)), '"3" <stars>');
+    assert.equal(label(fallback), 'Rating');
+    assert.equal(label(choice(fallback, 3)), '3 stars');
+    for (const group of [emoji, nps]) {
+        assert.equal(label(group), 'التقييم');
+        assert.equal(label(choice(group, 0)), '0 label');
+    }
+});

@@ -2,6 +2,12 @@
 
 Common issues and how to resolve them. If something here doesn't cover your case, [open an issue](https://github.com/LindemannRock/craft-formie-rating-field/issues).
 
+## Why does a screen reader announce stars in English on a translated form?
+
+On older versions, a public form could show the right choices while a screen reader announced “Rating” and “3 stars”. You might also see `Craft is not defined` in the browser console.
+
+Update Formie Rating Field and reload the form. The plugin now sends the translated names with each field. If you override the input template, copy `data-rating-label` and `data-rating-stars` from the current plugin template onto your `<select>`. Keep `{value}` in the star translation so the control can insert the selected number. An explicit `aria-label` on the select still takes precedence for the group.
+
 ## Why are some labels still in English after I select Bokmål?
 
 Check that your account **Language** is Norwegian Bokmål. Changing the formatting locale alone leaves the interface language unchanged. If you use custom translations, check the [Bokmål override path](translations.md) for this plugin. Shared controls use `translations/nb/lindemannrock-base.php`.

@@ -53,12 +53,18 @@ final class TranslationCallSiteCoverageTest extends TestCase
 
     public function testRegistrationArrayKeysAreDetectedAsCallSites(): void
     {
+        $source = "registerTranslations('formie-rating-field', ['Rating', '{value} stars'])";
+        self::assertSame(['Rating', '{value} stars'], $this->registeredTranslationKeys($source));
+    }
+
+    public function testAccessibleNamesAreDetectedInTheInputTemplate(): void
+    {
         $callSites = $this->literalPluginCallSites();
 
         self::assertArrayHasKey('Rating', $callSites);
         self::assertArrayHasKey('{value} stars', $callSites);
-        self::assertContains(dirname(__DIR__, 2) . '/src/fields/Rating.php', $callSites['Rating']);
-        self::assertContains(dirname(__DIR__, 2) . '/src/fields/Rating.php', $callSites['{value} stars']);
+        self::assertContains(dirname(__DIR__, 2) . '/src/templates/fields/rating/input.twig', $callSites['Rating']);
+        self::assertContains(dirname(__DIR__, 2) . '/src/templates/fields/rating/input.twig', $callSites['{value} stars']);
     }
 
     public function testPreviouslyTernaryWrappedTemplateKeysAreDetectedAsCallSites(): void

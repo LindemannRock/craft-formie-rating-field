@@ -955,14 +955,6 @@ class Rating extends Field implements FieldInterface
     {
         Craft::$app->getView()->registerAssetBundle(RatingFieldAsset::class);
 
-        // Register front-end JS translation strings under our category. Consumed by
-        // rating.js via Craft.t('formie-rating-field', '...'). Add new strings to
-        // both this list and the JS to keep them in sync.
-        Craft::$app->getView()->registerTranslations('formie-rating-field', [
-            'Rating',
-            '{value} stars',
-        ]);
-
         return parent::getInputTemplateVariables($form, $value);
     }
 

@@ -59,6 +59,7 @@ final class RatingFieldAssetDeliveryTest extends TestCase
     {
         $originalAssetManager = Craft::$app->getAssetManager();
         $originalView = Craft::$app->getView();
+        $originalLanguage = Craft::$app->language;
         $distPath = Craft::getAlias('@lindemannrock/formieratingfield/web/assets/field/dist');
         $baseUrl = 'https://cdn.example.test/formie-rating-field';
         $assetManager = new AssetManager([
@@ -92,16 +93,24 @@ final class RatingFieldAssetDeliveryTest extends TestCase
             $repeatedField = new Rating(['handle' => 'secondRating', ...$fieldSettings]);
 
             $form = new Form(['handle' => 'assetDelivery', 'title' => 'Asset Delivery']);
-            $field->getInputTemplateVariables($form, null);
+            Craft::$app->language = 'ar';
+            $variables = $field->getInputTemplateVariables($form, 2.5);
             $repeatedField->getInputTemplateVariables($form, null);
+
+            $markup = $view->renderTemplate(Rating::getInputTemplatePath(), $variables, View::TEMPLATE_MODE_CP);
+            self::assertStringContainsString('data-rating-label="التقييم"', $markup);
+            self::assertStringContainsString('data-rating-stars="{value} نجوم"', $markup);
+            self::assertMatchesRegularExpression('/<option\s+value="2\.5"\s+selected\b/', $markup);
 
             self::assertInstanceOf(RatingFieldAsset::class, $view->assetBundles[RatingFieldAsset::class]);
             $headHtml = $view->getHeadHtml(false);
             $bodyHtml = $view->getBodyHtml(false);
 
+            self::assertStringNotContainsString('Craft.translations', $headHtml . $bodyHtml);
             self::assertSame(1, substr_count($headHtml, $baseUrl . '/css/rating.css'));
             self::assertSame(1, substr_count($headHtml . $bodyHtml, $baseUrl . '/js/rating.js'));
         } finally {
+            Craft::$app->language = $originalLanguage;
             $view->clear();
             Craft::$app->set('view', $originalView);
             Craft::$app->set('assetManager', $originalAssetManager);

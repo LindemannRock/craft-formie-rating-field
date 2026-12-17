@@ -15,20 +15,6 @@
 const _log = (...args) => { if (window.formieRatingDebug) console.log('[FormieRating]', ...args); };
 const _warn = (...args) => { if (window.formieRatingDebug) console.warn('[FormieRating]', ...args); };
 
-// Translation helper — wraps Craft.t() with our category. Strings must be
-// registered server-side via View::registerTranslations() in Rating::getFrontEndJsModules().
-// Falls back to the source string if Craft global isn't available (e.g. preview contexts).
-const _t = (key, params = {}) => {
-    if (typeof Craft !== 'undefined' && typeof Craft.t === 'function') {
-        return Craft.t('formie-rating-field', key, params);
-    }
-    // Manual {param} substitution for fallback rendering
-    return Object.keys(params).reduce(
-        (s, k) => s.replace(new RegExp('\\{' + k + '\\}', 'g'), params[k]),
-        key
-    );
-};
-
 _log('Script loaded! Window.Formie exists?', typeof window.Formie !== 'undefined');
 
 // Define the FormieRating class in the global scope
@@ -126,6 +112,7 @@ window.FormieRating = class FormieRating {
             
             // Handle star ratings separately
             if (ratingType === 'star') {
+                this.starLabel = selectElement.dataset.ratingStars || '{value} stars';
                 const numericOptions = options
                     .map(option => ({ option, value: this.normalizeRatingValue(option.value) }))
                     .filter(item => item.value !== null);
@@ -284,7 +271,7 @@ window.FormieRating = class FormieRating {
             // Add keyboard navigation
             container.setAttribute('tabindex', '0');
             container.setAttribute('role', 'radiogroup');
-            container.setAttribute('aria-label', selectElement.getAttribute('aria-label') || _t('Rating'));
+            container.setAttribute('aria-label', selectElement.getAttribute('aria-label') || selectElement.dataset.ratingLabel || 'Rating');
             
             container.addEventListener('keydown', (e) => {
                 if (selectElement.disabled) {
@@ -310,7 +297,7 @@ window.FormieRating = class FormieRating {
             item.className = 'fui-rating-item fui-rating-star-item';
             item.setAttribute('data-value', value);
             item.setAttribute('role', 'radio');
-            item.setAttribute('aria-label', _t('{value} stars', { value: value }));
+            item.setAttribute('aria-label', this.starLabel.replaceAll('{value}', value));
             
             // Use two overlapping SVGs for half-star effect (like the working TypeScript version)
             item.innerHTML = `
@@ -435,6 +422,13 @@ window.FormieRating = class FormieRating {
 
             // Update visual state
             this.updateVisualState(container, normalizedValue);
+
+            // A half and its whole value share a button. Only committed choices change its name.
+            container.querySelectorAll('.fui-rating-star-item').forEach(star => {
+                const whole = Number(star.dataset.value);
+                const choice = normalizedValue === whole - 0.5 ? normalizedValue : whole;
+                star.setAttribute('aria-label', this.starLabel.replaceAll('{value}', choice));
+            });
 
             // Update selected label
             const selectedLabel = container.querySelector('.fui-rating-selected-label');
