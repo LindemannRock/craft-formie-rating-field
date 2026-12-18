@@ -17,6 +17,19 @@ const _warn = (...args) => { if (window.formieRatingDebug) console.warn('[Formie
 
 _log('Script loaded! Window.Formie exists?', typeof window.Formie !== 'undefined');
 
+// One shared handler per form. Removed fields can be collected independently.
+const resetRatings = new WeakMap();
+function handleFormReset(event) {
+    const form = event.currentTarget;
+    // Native reset is cancelable and fires before the browser restores defaults.
+    requestAnimationFrame(() => {
+        if (event.defaultPrevented) return;
+        for (const control of form.elements) {
+            resetRatings.get(control)?.();
+        }
+    });
+}
+
 // Define the FormieRating class in the global scope
 window.FormieRating = class FormieRating {
         constructor(settings = {}) {
@@ -124,10 +137,6 @@ window.FormieRating = class FormieRating {
                 // filled star. Render it as a distinct numeric control.
                 if (zeroOption) {
                     const zeroItem = this.createZeroStarItem(zeroOption.option.text);
-                    zeroItem.disabled = selectElement.disabled;
-                    zeroItem.addEventListener('click', () => {
-                        this.selectRating(selectElement, zeroOption.value, container, zeroItem);
-                    });
                     visualContainer.appendChild(zeroItem);
                 }
 
@@ -151,52 +160,28 @@ window.FormieRating = class FormieRating {
 
                 starIndices.forEach((i) => {
                     const starItem = this.createStarItem(i);
-                    const halfValue = i - 0.5;
-                    const hasHalfValue = hasHalfValues && configuredValues.has(halfValue);
-                    const hasWholeValue = configuredValues.has(i);
-                    const isSelectable = hasHalfValue || hasWholeValue;
-
-                    starItem.disabled = selectElement.disabled;
-
-                    if (!isSelectable) {
+                    const choices = [i - 0.5, i].filter(value => configuredValues.has(value));
+                    if (!choices.length) {
                         starItem.classList.add('fui-rating-unavailable');
-                        starItem.setAttribute('aria-disabled', 'true');
-                        starItem.setAttribute('tabindex', '-1');
-                    } else if (hasHalfValues) {
-                        // Add click handler that detects half clicks.
-                        starItem.addEventListener('click', (e) => {
-                            const value = this.getStarPointerValue(
-                                e,
-                                starItem,
-                                i,
-                                hasHalfValue,
-                                hasWholeValue
-                            );
-
-                            if (value !== null) {
-                                this.selectRating(selectElement, value, container, starItem);
-                            }
-                        });
-
-                        // Add hover handler for visual feedback.
-                        starItem.addEventListener('mousemove', (e) => {
-                            const hoverValue = this.getStarPointerValue(
-                                e,
-                                starItem,
-                                i,
-                                hasHalfValue,
-                                hasWholeValue
-                            );
-
-                            if (hoverValue !== null) {
-                                this.updateVisualState(container, hoverValue);
-                            }
-                        });
-                    } else {
-                        starItem.addEventListener('click', () => {
-                            this.selectRating(selectElement, i, container, starItem);
-                        });
+                        starItem.setAttribute('aria-hidden', 'true');
                     }
+
+                    // Separate hit targets let native button activation (including
+                    // Space) select the same value as a pointer on either half.
+                    choices.forEach(value => {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'fui-rating-star-choice';
+                        button.dataset.value = value;
+                        button.setAttribute('role', 'radio');
+                        button.setAttribute('aria-label', this.starLabel.replaceAll('{value}', value));
+                        if (hasHalfValues) {
+                            button.addEventListener('mousemove', () => {
+                                if (!button.disabled) this.updateVisualState(container, value);
+                            });
+                        }
+                        starItem.appendChild(button);
+                    });
 
                     visualContainer.appendChild(starItem);
                 });
@@ -211,10 +196,6 @@ window.FormieRating = class FormieRating {
                     // Use the original index for emoji selection
                     const originalIndex = options.indexOf(option);
                     const ratingItem = this.createRatingItem(ratingType, option.value, option.text, originalIndex, options);
-                    ratingItem.disabled = selectElement.disabled;
-                    ratingItem.addEventListener('click', () => {
-                        this.selectRating(selectElement, option.value, container, ratingItem);
-                    });
                     visualContainer.appendChild(ratingItem);
                 });
             }
@@ -260,24 +241,32 @@ window.FormieRating = class FormieRating {
                 container.appendChild(selectedLabel);
             }
 
-            // Insert the visual rating before the select (select is already hidden by CSS)
-            selectElement.parentNode.insertBefore(container, selectElement);
-            
-            // Set initial value
-            if (selectElement.value) {
-                this.selectRating(selectElement, selectElement.value, container);
-            }
-            
-            // Add keyboard navigation
-            container.setAttribute('tabindex', '0');
+            const radios = [...visualContainer.querySelectorAll('[role="radio"]')];
+            radios.forEach(radio => {
+                radio.disabled = selectElement.disabled;
+                radio.addEventListener('click', () => {
+                    this.selectRating(selectElement, radio.dataset.value, container);
+                });
+            });
+
             container.setAttribute('role', 'radiogroup');
             container.setAttribute('aria-label', selectElement.getAttribute('aria-label') || selectElement.dataset.ratingLabel || 'Rating');
             
-            container.addEventListener('keydown', (e) => {
-                if (selectElement.disabled) {
-                    return;
-                }
-                this.handleKeyboardNavigation(e, selectElement, options, container);
+            if (selectElement.required) container.setAttribute('aria-required', 'true');
+            if (selectElement.disabled) container.setAttribute('aria-disabled', 'true');
+            container.addEventListener('keydown', event => {
+                if (!selectElement.disabled) this.handleKeyboardNavigation(event, selectElement, options, container);
+            });
+
+            this.syncSelection(selectElement, container);
+            selectElement.parentNode.insertBefore(container, selectElement);
+            selectElement.tabIndex = -1;
+            resetRatings.set(selectElement, () => this.syncSelection(selectElement, container));
+            selectElement.form?.addEventListener('reset', handleFormReset);
+
+            // Native validation and Formie can still focus the named select.
+            selectElement.addEventListener('focus', () => {
+                container.querySelector('[tabindex="0"]')?.focus();
             });
         }
 
@@ -292,16 +281,13 @@ window.FormieRating = class FormieRating {
         }
 
         createStarItem(value) {
-            const item = document.createElement('button');
-            item.type = 'button';
+            const item = document.createElement('div');
             item.className = 'fui-rating-item fui-rating-star-item';
-            item.setAttribute('data-value', value);
-            item.setAttribute('role', 'radio');
-            item.setAttribute('aria-label', this.starLabel.replaceAll('{value}', value));
-            
+            item.dataset.star = value;
+
             // Use two overlapping SVGs for half-star effect (like the working TypeScript version)
             item.innerHTML = `
-                <div class="star-container">
+                <div class="star-container" aria-hidden="true">
                     <svg class="star-background" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"
                               stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -328,23 +314,6 @@ window.FormieRating = class FormieRating {
             item.textContent = '0';
 
             return item;
-        }
-
-        getStarPointerValue(event, starItem, wholeValue, hasHalfValue, hasWholeValue) {
-            const rect = starItem.getBoundingClientRect();
-            const x = event.clientX - rect.left;
-            const isRTL = document.documentElement.dir === 'rtl' || document.body.dir === 'rtl';
-            const isHalfPointer = isRTL ? x > rect.width / 2 : x < rect.width / 2;
-
-            if (isHalfPointer && hasHalfValue) {
-                return wholeValue - 0.5;
-            }
-
-            if (hasWholeValue) {
-                return wholeValue;
-            }
-
-            return hasHalfValue ? wholeValue - 0.5 : null;
         }
 
         createRatingItem(type, value, label, index, options) {
@@ -402,71 +371,45 @@ window.FormieRating = class FormieRating {
             return item;
         }
 
-        selectRating(selectElement, value, container, clickedItem) {
-            const normalizedValue = this.normalizeRatingValue(value);
-            const selectedOption = Array.from(selectElement.options)
-                .find(option => this.normalizeRatingValue(option.value) === normalizedValue);
+        selectRating(selectElement, value, container) {
+            if (selectElement.disabled) return;
+            const normalized = this.normalizeRatingValue(value);
+            const option = Array.from(selectElement.options)
+                .find(item => this.normalizeRatingValue(item.value) === normalized);
+            if (!option) return;
 
-            // Visual positions below the configured minimum are intentionally
-            // present for absolute display, but they are never valid choices.
-            if (normalizedValue !== null && !selectedOption) {
-                return;
-            }
+            const changed = selectElement.value !== option.value;
+            selectElement.value = option.value;
+            this.syncSelection(selectElement, container);
+            container.querySelector('[tabindex="0"]')?.focus();
+            if (changed) selectElement.dispatchEvent(new Event('change', { bubbles: true }));
+        }
 
-            // Update select value
-            selectElement.value = normalizedValue === null ? '' : String(normalizedValue);
-
-            // Trigger change event
-            const event = new Event('change', { bubbles: true });
-            selectElement.dispatchEvent(event);
-
-            // Update visual state
-            this.updateVisualState(container, normalizedValue);
-
-            // A half and its whole value share a button. Only committed choices change its name.
-            container.querySelectorAll('.fui-rating-star-item').forEach(star => {
-                const whole = Number(star.dataset.value);
-                const choice = normalizedValue === whole - 0.5 ? normalizedValue : whole;
-                star.setAttribute('aria-label', this.starLabel.replaceAll('{value}', choice));
+        syncSelection(selectElement, container) {
+            const value = selectElement.value;
+            const entry = value || Array.from(selectElement.options).find(option => option.value)?.value;
+            container.querySelectorAll('[role="radio"]').forEach(radio => {
+                radio.setAttribute('aria-checked', String(radio.dataset.value === value));
+                radio.tabIndex = !selectElement.disabled && radio.dataset.value === entry ? 0 : -1;
             });
 
-            // Update selected label
-            const selectedLabel = container.querySelector('.fui-rating-selected-label');
-            if (selectedLabel) {
-                selectedLabel.textContent = selectedOption ? selectedOption.text : '';
-            }
+            const label = container.querySelector('.fui-rating-selected-label');
+            if (label) label.textContent = value ? selectElement.options[selectElement.selectedIndex].text : '';
+            this.updateVisualState(container, value);
         }
-        
+
         updateVisualState(container, value) {
             const normalizedValue = this.normalizeRatingValue(value);
             const ratingType = container.classList.contains('fui-rating-emoji') ? 'emoji' : 
                               container.classList.contains('fui-rating-nps') ? 'nps' : 'star';
 
             container.querySelectorAll('.fui-rating-zero-item').forEach(item => {
-                const isSelected = normalizedValue === 0;
-                item.classList.toggle('fui-rating-selected', isSelected);
-                item.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+                item.classList.toggle('fui-rating-selected', normalizedValue === 0);
             });
-            
-            // If no value is selected, don't highlight anything
-            if (normalizedValue === null) {
-                if (ratingType === 'star') {
-                    container.querySelectorAll('.star-fill').forEach(fill => {
-                        fill.style.opacity = '0';
-                    });
-                } else {
-                    container.querySelectorAll('.fui-rating-item').forEach(item => {
-                        item.classList.remove('fui-rating-selected');
-                        item.setAttribute('aria-checked', 'false');
-                    });
-                }
-                return;
-            }
-            
+
             if (ratingType === 'star') {
-                // Use the same approach as the working TypeScript version
-                container.querySelectorAll('.fui-rating-item').forEach((star) => {
-                    const starValue = parseFloat(star.getAttribute('data-value'));
+                container.querySelectorAll('.fui-rating-star-item').forEach(star => {
+                    const starValue = Number(star.dataset.star);
                     const fillElement = star.querySelector('.star-fill');
 
                     if (!fillElement) return;
@@ -494,63 +437,39 @@ window.FormieRating = class FormieRating {
                 // Check if single selection mode is enabled (for emoji only)
                 const singleSelection = container.dataset.singleSelection === 'true' && ratingType === 'emoji';
 
-                // Logic for emoji and NPS
-                const items = container.querySelectorAll('.fui-rating-item');
-                items.forEach(item => {
-                    const itemValue = parseFloat(item.getAttribute('data-value'));
-
-                    item.classList.remove('fui-rating-selected');
-
-                    if (singleSelection) {
-                        // Single selection: only highlight the exact match
-                        if (itemValue === normalizedValue) {
-                            item.classList.add('fui-rating-selected');
-                        }
-                    } else {
-                        // Cumulative selection: highlight all up to and including value
-                        if (itemValue <= normalizedValue) {
-                            item.classList.add('fui-rating-selected');
-                        }
-                    }
-
-                    item.setAttribute('aria-checked', itemValue === normalizedValue ? 'true' : 'false');
+                container.querySelectorAll('.fui-rating-item').forEach(item => {
+                    const itemValue = Number(item.dataset.value);
+                    const selected = singleSelection ? itemValue === normalizedValue : itemValue <= normalizedValue;
+                    item.classList.toggle('fui-rating-selected', normalizedValue !== null && selected);
                 });
             }
         }
 
-        handleKeyboardNavigation(e, selectElement, options, container) {
-            const currentValue = this.normalizeRatingValue(selectElement.value);
-            let newIndex = -1;
-            
-            const currentIndex = options.findIndex(opt => parseFloat(opt.value) === currentValue);
-            
-            switch (e.key) {
+        handleKeyboardNavigation(event, selectElement, options, container) {
+            // RTL affects presentation only. Navigate in configured option order.
+            const index = options.findIndex(option => option.value === event.target.dataset.value);
+            if (index < 0) return;
+            let next;
+            switch (event.key) {
                 case 'ArrowLeft':
-                case 'ArrowDown':
-                    e.preventDefault();
-                    newIndex = Math.max(0, currentIndex - 1);
-                    break;
-                    
-                case 'ArrowRight':
                 case 'ArrowUp':
-                    e.preventDefault();
-                    newIndex = Math.min(options.length - 1, currentIndex + 1);
+                    next = (index + options.length - 1) % options.length;
                     break;
-                    
+                case 'ArrowRight':
+                case 'ArrowDown':
+                    next = (index + 1) % options.length;
+                    break;
                 case 'Home':
-                    e.preventDefault();
-                    newIndex = 0;
+                    next = 0;
                     break;
-                    
                 case 'End':
-                    e.preventDefault();
-                    newIndex = options.length - 1;
+                    next = options.length - 1;
                     break;
+                default:
+                    return;
             }
-            
-            if (newIndex >= 0 && newIndex < options.length) {
-                this.selectRating(selectElement, options[newIndex].value, container);
-            }
+            event.preventDefault();
+            this.selectRating(selectElement, options[next].value, container);
         }
 
         onAfterSubmit() {

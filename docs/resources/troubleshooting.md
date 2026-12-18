@@ -2,6 +2,20 @@
 
 Common issues and how to resolve them. If something here doesn't cover your case, [open an issue](https://github.com/LindemannRock/craft-formie-rating-field/issues).
 
+## Why does pressing Space change my rating back?
+
+On older forms, an arrow key could change the rating while keyboard focus stayed on the previous choice. Pressing **Space** then selected the old answer again. A half-star rating could also jump to the wrong half.
+
+Update Formie Rating Field, clear any cached field JavaScript and CSS, and reload the form. To check the fix, choose 4 on a five-star scale, press **Right**, then press **Space**. The focus outline and the rating should both stay on 5.
+
+**Tab** enters the field at the selected rating, or the first choice if the field is blank. **Right** and **Down** select the next value. **Left** and **Up** select the previous one. The arrows wrap at either end, including on right-to-left forms. **Home** and **End** jump to the first and last choices. Press **Tab** again to leave the field.
+
+## Why does the previous rating still show after the form resets?
+
+If you use **Reset form values** in Formie, older versions of the rating field could keep the last answer highlighted even after the form had cleared it. A required field could then ask for an answer that looked selected.
+
+Update Formie Rating Field, clear the cached field JavaScript and reload the form. After a reset, the highlight and selected label should match the original value. If the field started blank, both should clear. Press **Tab** to enter the field again. Focus should land on the original choice or, for a blank field, the first available choice.
+
 ## Why does a screen reader announce stars in English on a translated form?
 
 On older versions, a public form could show the right choices while a screen reader announced “Rating” and “3 stars”. You might also see `Craft is not defined` in the browser console.
