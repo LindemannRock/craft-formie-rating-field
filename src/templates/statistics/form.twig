@@ -34,26 +34,32 @@
 {% endif %}
 
 {% block actionButton %}
-    {% if currentUser.can('formieRatingField:refreshStatistics') %}
-        <div class="btngroup">
-            <button type="button" class="btn" id="refresh-stats" title="{{ 'Refresh statistics (clears cache)'|t('formie-rating-field') }}">
-                <span data-icon="refresh"></span>
-                {{ "Refresh"|t('formie-rating-field') }}
-            </button>
-        </div>
-    {% endif %}
-    {% if currentUser.can('formieRatingField:exportStatistics') %}
-        <div id="action-button">
-            {% include 'lindemannrock-base/_components/export-menu' with {
-                action: 'formie-rating-field/statistics/export',
-                pluginHandle: 'formie-rating-field',
-                extraParams: {
-                    formId: form.id,
-                    dateRange: dateRange,
-                    groupBy: groupBy,
-                    siteId: siteId,
-                },
-            } only %}
+    {% set canRefresh = currentUser.can('formieRatingField:refreshStatistics') %}
+    {% set canExport = currentUser.can('formieRatingField:exportStatistics') and lrExportFormats('formie-rating-field')|length > 0 %}
+    {% if canRefresh or canExport %}
+        <div class="flex">
+            {% if canRefresh %}
+                <div class="btngroup">
+                    <button type="button" class="btn" id="refresh-stats" title="{{ 'Refresh statistics (clears cache)'|t('formie-rating-field') }}">
+                        <span data-icon="refresh"></span>
+                        {{ "Refresh"|t('formie-rating-field') }}
+                    </button>
+                </div>
+            {% endif %}
+            {% if canExport %}
+                <div id="action-button">
+                    {% include 'lindemannrock-base/_components/export-menu' with {
+                        action: 'formie-rating-field/statistics/export',
+                        pluginHandle: 'formie-rating-field',
+                        extraParams: {
+                            formId: form.id,
+                            dateRange: dateRange,
+                            groupBy: groupBy,
+                            siteId: siteId,
+                        },
+                    } only %}
+                </div>
+            {% endif %}
         </div>
     {% endif %}
 {% endblock %}
