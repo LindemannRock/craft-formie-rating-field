@@ -317,7 +317,7 @@ final class StatisticsServicePortableCacheTest extends TestCase
         self::assertIsArray($second);
         $messages = array_filter(
             array_slice(Craft::getLogger()->messages, $messageOffset),
-            static fn(array $message): bool => ($message[2] ?? null) === 'formie-rating-field'
+            static fn(array $message): bool => $message[2] === 'formie-rating-field'
                 && str_contains((string)($message[0] ?? ''), 'statistics cache'),
         );
         self::assertLessThanOrEqual(2, count($messages));

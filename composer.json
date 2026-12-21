@@ -30,9 +30,9 @@
 	},
 	"require": {
 		"php": "^8.2",
-		"craftcms/cms": "^5.12.6",
+		"craftcms/cms": "^5.12.7",
 		"verbb/formie": "^4.2.1",
-		"lindemannrock/craft-plugin-base": "^5.41.1"
+		"lindemannrock/craft-plugin-base": "^5.43.0"
 	},
 	"require-dev": {
 		"craftcms/ecs": "dev-main",

@@ -440,7 +440,7 @@ final class StatisticsFailureHandlingTest extends TestCase
     {
         $messages = array_slice(Craft::getLogger()->messages, $offset);
         foreach ($messages as $message) {
-            if (($message[2] ?? null) !== $category) {
+            if ($message[2] !== $category) {
                 continue;
             }
 

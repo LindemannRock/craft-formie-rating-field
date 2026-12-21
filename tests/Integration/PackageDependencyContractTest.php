@@ -29,9 +29,9 @@ final class PackageDependencyContractTest extends TestCase
         );
         $constraint = $composer['require']['craftcms/cms'];
 
-        self::assertSame('^5.12.6', $constraint);
-        self::assertFalse(Semver::satisfies('5.12.5', $constraint));
-        self::assertTrue(Semver::satisfies('5.12.6', $constraint));
+        self::assertSame('^5.12.7', $constraint);
+        self::assertFalse(Semver::satisfies('5.12.6', $constraint));
+        self::assertTrue(Semver::satisfies('5.12.7', $constraint));
         self::assertTrue(Semver::satisfies('5.99.0', $constraint));
         self::assertFalse(Semver::satisfies('6.0.0', $constraint));
     }
@@ -45,9 +45,9 @@ final class PackageDependencyContractTest extends TestCase
         );
         $constraint = $composer['require']['lindemannrock/craft-plugin-base'];
 
-        self::assertSame('^5.41.1', $constraint);
-        self::assertFalse(Semver::satisfies('5.41.0', $constraint));
-        self::assertTrue(Semver::satisfies('5.41.1', $constraint));
+        self::assertSame('^5.43.0', $constraint);
+        self::assertFalse(Semver::satisfies('5.42.0', $constraint));
+        self::assertTrue(Semver::satisfies('5.43.0', $constraint));
         self::assertTrue(Semver::satisfies('5.99.0', $constraint));
         self::assertFalse(Semver::satisfies('6.0.0', $constraint));
     }
