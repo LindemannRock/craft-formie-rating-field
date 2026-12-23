@@ -9,6 +9,7 @@ if [ "$PACKAGE_ROOT" = "$WORKSPACE_ROOT/plugins/formie-rating-field" ] && [ -f "
 fi
 
 IDS=(
+    php-diagnostics
     package-validation
     platform-compatibility
     composer-audit
@@ -22,6 +23,7 @@ IDS=(
     package-boundary
 )
 FAMILIES=(
+    php-compiler
     package-metadata
     platform
     security-audit
@@ -65,6 +67,7 @@ fi
 
 run_normal_constituent() {
     case "$1" in
+        php-diagnostics) composer check-php-diagnostics ;;
         package-validation) composer validate --no-plugins --no-check-publish --no-interaction ;;
         platform-compatibility)
             if [ "$WORKSPACE_MODE" = true ]; then
