@@ -61,9 +61,9 @@ final class PackageDependencyContractTest extends TestCase
         );
         $constraint = $composer['require']['verbb/formie'];
 
-        self::assertSame('^4.2.1', $constraint);
-        self::assertFalse(Semver::satisfies('4.2.0', $constraint));
-        self::assertTrue(Semver::satisfies('4.2.1', $constraint));
+        self::assertSame('^4.6.1', $constraint);
+        self::assertFalse(Semver::satisfies('4.6.0', $constraint));
+        self::assertTrue(Semver::satisfies('4.6.1', $constraint));
         self::assertTrue(Semver::satisfies('4.99.0', $constraint));
         self::assertFalse(Semver::satisfies('5.0.0', $constraint));
     }
