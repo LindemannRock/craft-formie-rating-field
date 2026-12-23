@@ -437,7 +437,7 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    public function getValueAsHtml($value, ElementInterface $element = null): string
+    public function getValueAsHtml($value, ?ElementInterface $element = null): string
     {
         if ($value === null || $value === '') {
             return '<span style="color: #9ca3af;">—</span>';
@@ -452,7 +452,7 @@ class Rating extends Field implements FieldInterface
     /**
      * @inheritdoc
      */
-    protected function defineValueForSummary($value, ElementInterface $element = null): string
+    protected function defineValueForSummary($value, ?ElementInterface $element = null): string
     {
         if ($value === null || $value === '') {
             return '';

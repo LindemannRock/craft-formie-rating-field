@@ -15,6 +15,9 @@ use craft\web\View;
 use lindemannrock\formieratingfield\fields\Rating;
 use lindemannrock\formieratingfield\tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use verbb\formie\content\FieldValueProjectionContext;
+use verbb\formie\content\SubmissionContentProjector;
+use verbb\formie\elements\Submission;
 
 /**
  * Covers submission-value rendering and Form Builder preview output.
@@ -23,6 +26,64 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class RatingFieldDisplayTest extends TestCase
 {
+    #[DataProvider('displayValueProvider')]
+    public function testHtmlAndSummaryWithAndWithoutSubmission(
+        string $type,
+        int $max,
+        int|string|null $value,
+        ?string $expectedText,
+    ): void {
+        $field = new Rating([
+            'ratingType' => $type,
+            'minValue' => 0,
+            'maxValue' => $max,
+        ]);
+        $submission = new Submission();
+        $view = Craft::$app->getView();
+        $originalTemplateMode = $view->getTemplateMode();
+
+        try {
+            $view->setTemplateMode(View::TEMPLATE_MODE_CP);
+            $html = $field->getValueAsHtml($value);
+            if ($expectedText === null) {
+                self::assertSame('<span style="color: #9ca3af;">—</span>', $html);
+                $summary = '';
+            } else {
+                self::assertStringContainsString('class="fui-rating-value"', $html);
+                self::assertSame($expectedText, preg_replace('/\s+/u', '', strip_tags($html)));
+                $summary = $html;
+            }
+
+            self::assertSame($html, $field->getValueAsHtml($value, null));
+            self::assertSame($html, $field->getValueAsHtml($value, $submission));
+            self::assertSame($summary, $field->getValueForSummary($value));
+            self::assertSame($summary, $field->getValueForSummary($value, null));
+            self::assertSame($summary, $field->getValueForSummary($value, $submission));
+            self::assertSame($summary, (new SubmissionContentProjector())->projectValue(
+                $submission,
+                $field,
+                $value,
+                FieldValueProjectionContext::summary(),
+            ));
+        } finally {
+            $view->setTemplateMode($originalTemplateMode);
+        }
+    }
+
+    public static function displayValueProvider(): array
+    {
+        return [
+            'null rating' => [Rating::RATING_TYPE_STAR, 5, null, null],
+            'empty rating' => [Rating::RATING_TYPE_NPS, 10, '', null],
+            'zero stars' => [Rating::RATING_TYPE_STAR, 5, 0, '☆☆☆☆☆(0/5)'],
+            'three stars' => [Rating::RATING_TYPE_STAR, 5, 3, '★★★☆☆(3/5)'],
+            'zero emoji' => [Rating::RATING_TYPE_EMOJI, 10, 0, '😭(0/10)'],
+            'midpoint emoji' => [Rating::RATING_TYPE_EMOJI, 10, 5, '😍(5/10)'],
+            'zero NPS' => [Rating::RATING_TYPE_NPS, 10, 0, '0/10'],
+            'maximum NPS' => [Rating::RATING_TYPE_NPS, 10, 10, '10/10'],
+        ];
+    }
+
     #[DataProvider('emojiRangeProvider')]
     public function testTwigEmojiRenderingMatchesValueAsString(
         int $minValue,
