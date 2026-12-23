@@ -13,12 +13,12 @@ IDS=(
     package-validation
     platform-compatibility
     composer-audit
+    frontend-build-parity
     dependency-floor
     php-quality
     test-conventions
     phpunit
     frontend-javascript
-    frontend-build-parity
     ci-contract
     package-boundary
 )
@@ -27,12 +27,12 @@ FAMILIES=(
     package-metadata
     platform
     security-audit
+    generated-assets
     minimum-dependencies
     php-static-style
     test-naming
     php-runtime
     javascript-runtime
-    generated-assets
     ci-act-orchestration
     package-export
 )

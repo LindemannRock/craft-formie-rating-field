@@ -26,12 +26,12 @@ final class QualityGateOrchestrationTest extends TestCase
         'package-validation',
         'platform-compatibility',
         'composer-audit',
+        'frontend-build-parity',
         'dependency-floor',
         'php-quality',
         'test-conventions',
         'phpunit',
         'frontend-javascript',
-        'frontend-build-parity',
         'ci-contract',
         'package-boundary',
     ];
