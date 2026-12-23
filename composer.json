@@ -65,6 +65,7 @@
 			"@ci",
 			"@test"
 		],
+		"quality-gate:local": "@quality-gate",
 		"quality-gate": [
 			"Composer\\Config::disableProcessTimeout",
 			"bash scripts/quality-gate"

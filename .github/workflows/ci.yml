@@ -1,4 +1,4 @@
-name: CI
+name: Formie Rating Field CI
 
 on:
   pull_request:
