@@ -199,7 +199,10 @@ final class StatisticsControllerZeroGroupValueTest extends TestCase
     private function readTable(string $format, string $content): array
     {
         if ($format === 'csv') {
-            return array_map('str_getcsv', explode("\n", trim($content)));
+            return array_map(
+                static fn(string $line): array => str_getcsv($line, escape: '\\'),
+                explode("\n", trim($content)),
+            );
         }
 
         $file = tempnam(sys_get_temp_dir(), 'group-export-');
