@@ -2,6 +2,10 @@
 
 Common issues and how to resolve them. If something here doesn't cover your case, [open an issue](https://github.com/LindemannRock/craft-formie-rating-field/issues).
 
+## Why does Excel show a different group label?
+
+An older workbook may show `12.00` as `12`. Compare the value with the group in Statistics. Update the plugin and its LindemannRock Base dependency together, then download a fresh Excel file. Older workbooks cannot recover the original text. If Excel export rejects a value it cannot preserve, use JSON if enabled.
+
 ## Why does pressing Space change my rating back?
 
 On older forms, an arrow key could change the rating while keyboard focus stayed on the previous choice. Pressing **Space** then selected the old answer again. A half-star rating could also jump to the wrong half.

@@ -778,6 +778,7 @@ class StatisticsController extends Controller
                 format: $format,
                 filename: $filename,
                 excelOptions: [
+                    'literalStrings' => true,
                     'sheetTitle' => Craft::t('formie-rating-field', 'Statistics'),
                 ],
             );
@@ -911,6 +912,7 @@ class StatisticsController extends Controller
                 [
                     'key' => 'summary',
                     'title' => Craft::t('formie-rating-field', 'Summary'),
+                    'options' => ['literalStrings' => true],
                     'filename' => "summary-{$suffix}.csv",
                     'headers' => $summary['headers'],
                     'rows' => $summary['rows'],
@@ -918,6 +920,7 @@ class StatisticsController extends Controller
                 [
                     'key' => 'rawResponses',
                     'title' => Craft::t('formie-rating-field', 'Raw Responses'),
+                    'options' => ['literalStrings' => true],
                     'filename' => "raw-responses-{$suffix}.csv",
                     'headers' => $raw['headers'],
                     'rows' => $raw['rows'],
@@ -946,6 +949,7 @@ class StatisticsController extends Controller
                 $sections[] = [
                     'key' => 'byGroup',
                     'title' => Craft::t('formie-rating-field', 'By Group'),
+                    'options' => ['literalStrings' => true],
                     'filename' => "by-group-{$groupBy}-{$suffix}.csv",
                     'headers' => $byGroup['headers'],
                     'rows' => $byGroup['rows'],

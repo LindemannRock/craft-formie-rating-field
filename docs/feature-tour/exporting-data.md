@@ -33,6 +33,8 @@ On a multi-site install, **All Sites** means all sites the signed-in user can cu
 
 Which formats appear in the menu is controlled by the `exports` config key — see [Configuration](../get-started/configuration.md#base-display-and-export-overrides).
 
+Use **Raw Responses** for calculations with individual scores, including zero and half points. **Summary** keeps averages, medians and NPS scores numeric. Excel preserves field and group labels like `12.00` as text.
+
 ## Export a single group
 
 When you drill into one group's submissions (from the grouped view), that page has its own **Export** that downloads just those submissions. The group, date-range, and site filters are applied before the row cap, including for Entries and Categories groups. CSV and Excel use Formie's field-aware export text, while JSON keeps Formie's structured representation for fields that provide one.

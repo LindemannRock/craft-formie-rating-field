@@ -50,7 +50,11 @@ final class StatisticsControllerZeroGroupValueTest extends TestCase
             Craft::$app->set('response', $this->originalResponse);
         }
 
-        parent::tearDown();
+        try {
+            parent::tearDown();
+        } finally {
+            Craft::$app->getSites()->refreshSites();
+        }
     }
 
     public function testZeroReachesPaginatedDetailAndEveryEnabledExportRepresentation(): void
@@ -136,6 +140,7 @@ final class StatisticsControllerZeroGroupValueTest extends TestCase
                     self::assertCount(3, $rows);
                     foreach (array_slice($rows, 1) as $i => $row) {
                         self::assertSame((string)(101 + $i), (string)$row[1]);
+                        self::assertSame('0', $row[2]);
                         self::assertMatchesRegularExpression('/^•+$/u', $row[3]);
                         self::assertSame($i === 0 ? '[encrypted: unavailable]' : 'readable on second row', $row[4]);
                         self::assertSame("answer $i", $row[5]);
@@ -155,6 +160,46 @@ final class StatisticsControllerZeroGroupValueTest extends TestCase
         }
         foreach ($service->receivedSiteScopes as $scope) {
             self::assertIsArray($scope);
+        }
+    }
+
+    public function testStatisticsWorkbookSeparatesGroupLabelsFromNumericScores(): void
+    {
+        $form = $this->seedForm();
+        $this->actingAs(new \craft\elements\User(['admin' => true]));
+        Craft::$app->getSites()->refreshSites();
+        foreach ([2, 3] as $score) {
+            $submission = new Submission();
+            $submission->setForm($form);
+            $submission->title = $this->nextTestMarker('rating', 'submission');
+            $submission->siteId = Craft::$app->getSites()->getPrimarySite()->id;
+            $submission->isIncomplete = false;
+            $submission->isSpam = false;
+            $submission->setFieldValue('branch', '0');
+            $submission->setFieldValue('score', $score);
+            $this->saveTestElement($submission, false, false, false);
+        }
+
+        $this->installRequest(bodyParams: [
+            'formId' => $form->id,
+            'groupBy' => 'branch',
+            'dateRange' => 'all',
+            'format' => 'excel',
+        ]);
+        $controller = new ZeroGroupStatisticsController('statistics', FormieRatingField::$plugin);
+        $bytes = $controller->actionExport()->content;
+        $path = $this->createTrackedTempDirectory('statistics-') . '/statistics.xlsx';
+        self::assertSame(strlen($bytes), file_put_contents($path, $bytes));
+        $book = (new Xlsx())->load($path);
+        try {
+            self::assertSame(3, $book->getSheetCount());
+            self::assertSame(2.5, $book->getSheet(0)->getCell('K2')->getValue());
+            self::assertSame(2.5, $book->getSheet(0)->getCell('L2')->getValue());
+            self::assertEqualsCanonicalizing([2, 3], array_column(array_slice($book->getSheet(1)->toArray(null, false, false), 1), 3));
+            self::assertSame('0', $book->getSheet(2)->getCell('A2')->getValue());
+            self::assertSame(2, $book->getSheet(2)->getCell('B2')->getValue());
+        } finally {
+            $book->disconnectWorksheets();
         }
     }
 
@@ -211,7 +256,7 @@ final class StatisticsControllerZeroGroupValueTest extends TestCase
             file_put_contents($file, $content);
             $book = (new Xlsx())->load($file);
             try {
-                return $book->getActiveSheet()->toArray();
+                return $book->getActiveSheet()->toArray(null, false, false);
             } finally {
                 $book->disconnectWorksheets();
             }
