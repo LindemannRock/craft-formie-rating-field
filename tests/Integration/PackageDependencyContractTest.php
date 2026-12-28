@@ -45,9 +45,9 @@ final class PackageDependencyContractTest extends TestCase
         );
         $constraint = $composer['require']['lindemannrock/craft-plugin-base'];
 
-        self::assertSame('^5.43.0', $constraint);
-        self::assertFalse(Semver::satisfies('5.42.0', $constraint));
-        self::assertTrue(Semver::satisfies('5.43.0', $constraint));
+        self::assertSame('^5.44.0', $constraint);
+        self::assertFalse(Semver::satisfies('5.43.0', $constraint));
+        self::assertTrue(Semver::satisfies('5.44.0', $constraint));
         self::assertTrue(Semver::satisfies('5.99.0', $constraint));
         self::assertFalse(Semver::satisfies('6.0.0', $constraint));
     }

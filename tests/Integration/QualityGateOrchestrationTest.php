@@ -302,11 +302,11 @@ SH);
         [$result, $commands] = $this->runDependencyScript('check-lowest-dependencies', $version);
 
         self::assertSame(0, $result->getExitCode(), $result->getErrorOutput());
-        self::assertSame($version === '5.43.0', str_contains($commands, 'repositories.local-base'));
+        self::assertSame($version === '5.44.0', str_contains($commands, 'repositories.local-base'));
         self::assertStringContainsString('--prefer-lowest', $commands);
         self::assertStringContainsString(' ci', $commands);
         self::assertStringContainsString(
-            'Lowest-compatible dependency verification passed with lindemannrock/craft-plugin-base 5.43.0.',
+            'Lowest-compatible dependency verification passed with lindemannrock/craft-plugin-base 5.44.0.',
             $result->getOutput(),
         );
     }
@@ -314,9 +314,9 @@ SH);
     public static function workspaceBaseProvider(): array
     {
         return [
-            'exact floor' => ['5.43.0'],
-            'older minor' => ['5.42.0'],
-            'newer minor' => ['5.44.0'],
+            'exact floor' => ['5.44.0'],
+            'older minor' => ['5.43.0'],
+            'newer minor' => ['5.45.0'],
             'standalone' => [null],
         ];
     }
@@ -326,12 +326,12 @@ SH);
     {
         [$result, $commands] = $this->runDependencyScript(
             'check-lowest-dependencies',
-            '5.43.0',
+            '5.44.0',
             $resolvedVersion,
         );
 
         self::assertSame(1, $result->getExitCode(), $result->getErrorOutput());
-        self::assertStringContainsString("selected Base $resolvedVersion; expected 5.43.0", $result->getErrorOutput());
+        self::assertStringContainsString("selected Base $resolvedVersion; expected 5.44.0", $result->getErrorOutput());
         self::assertStringNotContainsString(' ci', $commands);
         self::assertStringNotContainsString('verification passed', $result->getOutput());
     }
@@ -339,8 +339,8 @@ SH);
     public static function nonMinimumBaseProvider(): array
     {
         return [
-            'below floor' => ['5.42.0'],
-            'compatible newer patch' => ['5.43.1'],
+            'below floor' => ['5.43.0'],
+            'compatible newer patch' => ['5.44.1'],
             'unsupported major' => ['6.0.0'],
         ];
     }
@@ -348,7 +348,7 @@ SH);
     #[DataProvider('dependencyScriptProvider')]
     public function testDependencyResolutionFailurePropagatesWithoutClaimingCoverage(string $script): void
     {
-        [$result, $commands] = $this->runDependencyScript($script, '5.43.0', updateStatus: 42);
+        [$result, $commands] = $this->runDependencyScript($script, '5.44.0', updateStatus: 42);
 
         self::assertSame(42, $result->getExitCode(), $result->getErrorOutput());
         self::assertStringNotContainsString('audit --abandoned', $commands);
@@ -368,7 +368,7 @@ SH);
     private function runDependencyScript(
         string $script,
         ?string $workspaceVersion,
-        string $resolvedVersion = '5.43.0',
+        string $resolvedVersion = '5.44.0',
         int $updateStatus = 0,
     ): array {
         $root = $this->createTrackedTempDirectory('formie-rating-field-dependency-runner');
