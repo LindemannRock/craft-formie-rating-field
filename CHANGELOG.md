@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.0.2](https://github.com/LindemannRock/craft-formie-rating-field/compare/v4.0.1...v4.0.2) - 2026-12-29
+
+
+### Fixed
+
+* **cp:** display Norwegian Bokmål for Craft accounts ([250933a](https://github.com/LindemannRock/craft-formie-rating-field/commit/250933ab355edea64a17419c15a22d0654617c3f))
+* **cp:** keep Refresh before Export and hide empty header actions ([989e335](https://github.com/LindemannRock/craft-formie-rating-field/commit/989e3357ca5b48f0b9746d7f35dfddbc03d86916))
+* **deps:** require Base 5.44.0 ([135d06e](https://github.com/LindemannRock/craft-formie-rating-field/commit/135d06e00659110339c2f2d1aea10b446b94eaa2))
+* **deps:** require Craft 5.12.7 ([5419920](https://github.com/LindemannRock/craft-formie-rating-field/commit/5419920ca5d82d28a81c0963f7eca60ace67738a))
+* **deps:** require Formie 4.7.0 ([37ba527](https://github.com/LindemannRock/craft-formie-rating-field/commit/37ba527611adbefe14c55ec49f4c3d85d2538ece))
+* **fields:** localize accessible rating labels without Craft JavaScript ([8f822da](https://github.com/LindemannRock/craft-formie-rating-field/commit/8f822da9b25b7a11ce739c84667e54e1aa0cebe3))
+* **fields:** make rating display and summary element parameters explicitly nullable ([88445fa](https://github.com/LindemannRock/craft-formie-rating-field/commit/88445fa3c6546397dc8d91e5e78b7a3bc068a0f0))
+* **fields:** sync rating focus and checked state on navigation and reset ([6b19bfc](https://github.com/LindemannRock/craft-formie-rating-field/commit/6b19bfc9b043cd9cbf8579af5d8b516ce8eca71d))
+* **statistics:** preserve group labels and numeric scores in Excel ([a94fdd2](https://github.com/LindemannRock/craft-formie-rating-field/commit/a94fdd2c3d8e22b2b8ca81f645181a745cd4238e))
+
 ## [4.0.1](https://github.com/LindemannRock/craft-formie-rating-field/compare/v4.0.0...v4.0.1) - 2026-12-11
 
 
