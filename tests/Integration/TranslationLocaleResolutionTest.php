@@ -13,7 +13,7 @@ use Craft;
 use lindemannrock\base\testing\IntegrationTestCase;
 
 /**
- * @since 4.1.0
+ * @since 4.0.2
  */
 final class TranslationLocaleResolutionTest extends IntegrationTestCase
 {
